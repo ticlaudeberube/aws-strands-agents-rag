@@ -62,7 +62,7 @@ result = await agent.process_request(
 
 # Generate API documentation
 result = await agent.process_request(
-    "Generate API documentation for src/agents/strands_core_agent.py"
+    "Generate API documentation for dev_tools/strands_core_agent.py"
 )
 ```
 

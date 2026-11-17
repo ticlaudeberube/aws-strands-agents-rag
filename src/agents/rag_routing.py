@@ -602,14 +602,18 @@ def _in_scope(
     question: str,
     query_vector: list[float] | None,
     metric_emitter: Callable[[str], None] | None,
+    standalone_question: str | None = None,
 ) -> bool:
-    """Call the scope gate, passing the metric emitter only when one is set.
+    """Call the scope gate with the optional keywords that are set.
 
-    Gates without a ``metric_emitter`` keyword keep working unchanged.
+    Gates without these keyword arguments keep working unchanged.
     """
-    if metric_emitter is None:
-        return scope_gate(question, query_vector, None)
-    return scope_gate(question, query_vector, None, metric_emitter=metric_emitter)
+    kwargs: dict[str, Any] = {}
+    if metric_emitter is not None:
+        kwargs["metric_emitter"] = metric_emitter
+    if standalone_question is not None:
+        kwargs["standalone_question"] = standalone_question
+    return scope_gate(question, query_vector, None, **kwargs)
 
 
 def _scope_rejection(result_metrics: RoutingResult) -> RoutingResult:
@@ -768,7 +772,13 @@ def route_rag_query(
     if (
         force_web_search
         and scope_gate is not None
-        and not _in_scope(scope_gate, search_question, None, metric_emitter)
+        and not _in_scope(
+            scope_gate,
+            search_question,
+            None,
+            metric_emitter,
+            question if history else None,
+        )
     ):
         return _scope_rejection(result_metrics)
     if force_web_search:
@@ -797,7 +807,11 @@ def route_rag_query(
     # The vector is for the standalone search text, so the gate judges the same
     # text that retrieval uses.
     if scope_gate is not None and not _in_scope(
-        scope_gate, search_question, query_vector, metric_emitter
+        scope_gate,
+        search_question,
+        query_vector,
+        metric_emitter,
+        question if history else None,
     ):
         return _scope_rejection(result_metrics)
 

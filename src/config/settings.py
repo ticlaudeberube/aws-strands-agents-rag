@@ -456,6 +456,25 @@ class Settings(BaseSettings):
         description="Scope embedding threshold. Default 0.35 serverless (Titan PCA), 0.50 local (nomic).",
     )
 
+    scope_followup_floor: float | None = Field(
+        default=None,
+        validation_alias="SCOPE_FOLLOWUP_FLOOR",
+        description=(
+            "Minimum scope similarity of a follow-up's raw question on its own. "
+            "Default 0.40 local (nomic), 0.18 serverless (Titan PCA). Calibrated on "
+            "eval/scope_labels.jsonl and checked on eval/scope_heldout.jsonl."
+        ),
+    )
+
+    @property
+    def resolved_scope_followup_floor(self) -> float | None:
+        """Return the configured follow-up floor, or the default for the active mode."""
+        if self.scope_followup_floor is not None:
+            return self.scope_followup_floor
+        if self.deployment_mode == "serverless":
+            return 0.18  # calibrated on Titan PCA embeddings (see the field description)
+        return 0.40
+
     @property
     def resolved_scope_threshold(self) -> float:
         """Return the configured scope threshold, or the default for the active mode."""

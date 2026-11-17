@@ -548,6 +548,7 @@ def create_rag_graph(
     scope_gate = ScopeGate(
         embed=ollama_client.embed_text,
         threshold=settings.resolved_scope_threshold,
+        followup_floor=settings.resolved_scope_followup_floor,
     )
 
     def shared_route(

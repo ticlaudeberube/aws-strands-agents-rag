@@ -284,7 +284,9 @@ class LocalOpenSearchAgent:
             self._last_stream_tier = block.tier
             yield block.answer
             return
-        if self._scope_gate is not None and not self._scope_gate.allows(question, None, history):
+        if self._scope_gate is not None and not self._scope_gate.allows(
+            question, None, history, standalone_question=question if history else None
+        ):
             self._last_stream_tier = "topic"
             yield OUT_OF_SCOPE_ANSWER
             return
@@ -313,7 +315,9 @@ class LocalOpenSearchAgent:
         if block is not None:
             self._last_stream_tier = block.tier
             return block.answer, []
-        if self._scope_gate is not None and not self._scope_gate.allows(question, None, history):
+        if self._scope_gate is not None and not self._scope_gate.allows(
+            question, None, history, standalone_question=question if history else None
+        ):
             self._last_stream_tier = "topic"
             return OUT_OF_SCOPE_ANSWER, []
         if self.web_search is None:

@@ -142,6 +142,12 @@ Set `SCOPE_SIMILARITY_THRESHOLD` to override the mode default: `0.50` for local
 (`nomic-embed-text`) and `0.35` for serverless (Titan). Change it only after
 re-running `scripts/eval_scope.py` on both labeled sets.
 
+Follow-ups also need their raw question to clear a floor on its own, so a
+follow-up cannot pass only because an earlier in-scope turn is joined to it.
+Set `SCOPE_FOLLOWUP_FLOOR` to override the default: `0.40` for local and `0.18` for
+serverless (Titan). Both were calibrated on `eval/scope_labels.jsonl` and checked on
+`eval/scope_heldout.jsonl`.
+
 ### Follow-up history depth
 
 `FOLLOWUP_USER_TURNS` (code default `3`, range 1-20) sets how many recent user

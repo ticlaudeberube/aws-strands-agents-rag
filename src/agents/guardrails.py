@@ -207,9 +207,16 @@ class ScopeGate:
     rejects the query.
     """
 
-    def __init__(self, embed: Callable[[str], list[float]], threshold: float) -> None:
+    def __init__(
+        self,
+        embed: Callable[[str], list[float]],
+        threshold: float,
+        followup_floor: float | None = None,
+    ) -> None:
         self._embed = embed
         self._threshold = threshold
+        # Minimum similarity of the raw question alone, required for follow-ups.
+        self._followup_floor = followup_floor
         self._anchor_vectors: list[list[float]] | None = None
 
     @property
@@ -227,6 +234,7 @@ class ScopeGate:
         query_vector: list[float] | None = None,
         history: list[dict] | None = None,
         metric_emitter: Callable[[str], None] | None = None,
+        standalone_question: str | None = None,
     ) -> bool:
         """Return True when the query is in scope.
 
@@ -239,6 +247,10 @@ class ScopeGate:
                 form, and follow-ups such as "what about its cost?" need it.
             metric_emitter: Optional callback that receives ``scope/embedding_error``
                 when the embedding call fails.
+            standalone_question: The raw question when ``question`` already includes
+                prior turns. When a follow-up floor is configured, the raw question
+                must also reach the floor on its own, so a follow-up cannot pass
+                only because an earlier in-scope turn is joined to it.
         """
         try:
             prior = _last_user_turn(history)
@@ -255,6 +267,23 @@ class ScopeGate:
                 metric_emitter(SCOPE_EMBEDDING_ERROR)
             return False
         allowed = best >= self._threshold
+        if allowed and standalone_question is not None and self._followup_floor is not None:
+            try:
+                standalone = max(
+                    _cosine(self._embed(standalone_question), anchor) for anchor in self._anchors()
+                )
+            except Exception:
+                logger.exception("[SCOPE_CHECK] Standalone scope check failed; rejecting query")
+                if metric_emitter is not None:
+                    metric_emitter(SCOPE_EMBEDDING_ERROR)
+                return False
+            if standalone < self._followup_floor:
+                logger.info(
+                    "[SCOPE_CHECK] Follow-up rejected: standalone similarity %.3f below floor %.3f",
+                    standalone,
+                    self._followup_floor,
+                )
+                return False
         if not allowed:
             logger.info("[SCOPE_CHECK] Out of scope (best anchor similarity %.3f)", best)
         return allowed

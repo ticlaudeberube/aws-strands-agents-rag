@@ -7,8 +7,7 @@ system is compliant or that AWS behavior has been validated.
 Items 1, 5, 12, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
 other numbers stay the same because other docs cite them.
 
-Deployment work (applying the `dev` stack, secrets, the data-access policy, and
-document upload) is tracked in [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md), not here.
+Deployment detail and background are in [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
 
 ## 2. Enforce Guardrail use for model inference
 
@@ -313,12 +312,10 @@ match it.
 
 ## 18. Expand the held-out scope set
 
-**Status:** Not implemented.
+**Status:** Not implemented. The held-out set has 37 questions, including 8 added for the
+follow-up leak. It needs at least 60.
 
-`eval/scope_heldout.jsonl` has 29 questions, of which 5 are follow-ups. One miss
-moves accuracy by about 3 points, so the thresholds are not yet well tested.
-
-- Add 30 to 50 questions with realistic phrasing, including follow-ups and
+- Add 23 or more questions with realistic phrasing, including follow-ups and
   near-miss out-of-scope questions.
 - Re-run the thresholds on the expanded set before changing them.
 
@@ -426,6 +423,95 @@ they still exist.
   conditional routing used by the topic and security checks. Do not switch
   without that confirmation.
 - Compare trace output and test coverage against the current graph.
+
+## 28. Apply the `dev` stack
+
+**Status:** Open. Nothing is deployed.
+
+- Enable the Nova model for the deploying account (`amazon.nova-lite-v1:0`). Confirm access before apply.
+- Wire the CI-built `lambda-package` artifact into the apply: pass `lambda_package_path` and `lambda_source_code_hash` (see `docs/DEPLOYMENT.md` step 4).
+- Run `init` with the per-stage key, then `plan` and `apply` for `dev` (`docs/DEPLOYMENT.md` step 5).
+
+**Acceptance:** The `dev` stack applies, and the outputs list matches `docs/DEPLOYMENT.md` step 5.
+
+## 29. Complete post-apply setup for the `dev` stack
+
+**Status:** Open. Depends on item 28.
+
+- Populate the Tavily and Redis secrets in Secrets Manager. Terraform creates them empty.
+- Confirm that the OpenSearch Serverless data-access policy maps the Lambda execution role. Otherwise retrieval and indexing return 403.
+- Upload source documents to the `documents/` prefix so the indexing Lambda builds `rag-kb` and `rag-cache`.
+
+**Acceptance:** A test question returns a grounded answer with sources from the deployed stack.
+
+## 30. Raise the Terraform version floor
+
+**Status:** Open. Local Terraform is 1.5.7, so the floor is relaxed for now.
+
+- Set `required_version = ">= 1.6.0"` in `infrastructure/terraform/versions.tf` once CI and prod run Terraform 1.6 or later.
+- Update the `versions.tf` comment that explains the relaxed floor.
+
+**Acceptance:** `terraform validate` passes in CI with Terraform 1.6 or later.
+
+## 31. Add tests for new serverless code
+
+**Status:** Open. Missing tests for the DynamoDB client, the Bedrock Converse request and response, and the frontend serverless adapter.
+
+- DynamoDB client: local wiring against DynamoDB Local.
+- Bedrock client: Converse request shape and response parsing.
+- Frontend: `chatbots/react-chatbot/src/config/serverlessChat.js` maps the Lambda envelope correctly.
+
+**Acceptance:** Each area has unit tests that run in `uv run pytest tests/unit` and `npm test`.
+
+## 32. Run the frontend adapter against a deployed API
+
+**Status:** Open. Depends on item 28.
+
+- Run the React app against the deployed API Gateway and Lambda, and check sign-in, a chat turn, and a follow-up question.
+
+**Acceptance:** The adapter works end to end on the deployed stack. This check also covers roadmap item 8.
+
+## 33. Option: stream tokens through `converse_stream`
+
+**Status:** Option, not started. The serverless path returns one chunk per answer.
+
+## 34. Fix or document `bypass_cache` on the serverless path
+
+**Status:** Open. `bypass_cache` has no effect on the Lambda path, and force-web passes through.
+
+- Either make `bypass_cache` work on the serverless path, or document the current behavior in `docs/API_SERVER.md`.
+
+**Acceptance:** The behavior matches the documentation, and a test covers it.
+
+## 35. Option: add a local session store
+
+**Status:** Option, not started. Local multi-turn works through the `messages` field. No session store exists.
+
+## 36. Ground or refuse answers the KB does not support
+
+**Status:** Open. Found with the leak above. For "Who is the US president", the model
+answered "Joe Biden" and cited unrelated KB passages (deep neural networks, Milvus
+architecture) as "the documentation". The grounding check did not caveat or refuse it.
+
+- Find out why the grounding check passed an answer whose cited passages are unrelated.
+- Decide whether to refuse answers with no grounded support, and check the local
+  model's answers when retrieval is weak.
+
+**Acceptance:** An off-topic question that the scope gate lets through, and an answer
+whose sources do not support it, get a refusal or a grounding caveat.
+
+## 37. Remaining follow-up scope leaks
+
+**Status:** Open. After the follow-up floor, some out-of-scope follow-ups still pass.
+
+- Local (floor 0.40): tuning `s-out-006`, `s-out-011`, `s-fu-out-006`, `s-leak-out-008`.
+  Held-out `h-leak-out-006`.
+- Serverless (floor 0.18): tuning `s-out-006`, `s-out-011`. Held-out none.
+- The floor checks only the last user turn. Production joins up to `followup_user_turns`
+  turns, so check the floor with the production join as well.
+
+**Acceptance:** No out-of-scope follow-up in the tuning or held-out sets passes the gate,
+and the in-scope follow-ups that the floor blocks are reviewed.
 
 ## Operational notes
 

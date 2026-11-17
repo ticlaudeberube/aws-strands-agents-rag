@@ -34,14 +34,17 @@ class _RecordingScopeGate:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, Any, Any]] = []
+        self.standalone: list[Any] = []
 
     def allows(
         self,
         question: str,
         query_vector: Any = None,
         history: Any = None,
+        standalone_question: Any = None,
     ) -> bool:
         self.calls.append((question, query_vector, history))
+        self.standalone.append(standalone_question)
         return True
 
 
@@ -131,6 +134,7 @@ async def test_web_only_stream_forwards_history_to_scope_gate_and_route() -> Non
     ]
 
     assert gate.calls == [(FOLLOW_UP, None, HISTORY)]
+    assert gate.standalone == [FOLLOW_UP]
     assert route_calls[-1]["history"] == HISTORY
     assert route_calls[-1]["force_web_search"] is True
 
@@ -143,6 +147,7 @@ def test_web_only_sync_forwards_history_to_scope_gate_and_route() -> None:
     agent.answer_question_web_search_only(FOLLOW_UP, history=HISTORY)
 
     assert gate.calls == [(FOLLOW_UP, None, HISTORY)]
+    assert gate.standalone == [FOLLOW_UP]
     assert route_calls[-1]["history"] == HISTORY
 
 

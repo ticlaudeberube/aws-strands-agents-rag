@@ -37,6 +37,7 @@ from pydantic import BaseModel
 from src.agents.history import prepare_history
 from src.agents.node_metrics import GraphMetrics
 from src.config.settings import Settings, get_settings
+from src.tools.log_utils import describe_text
 from src.mcp.mcp_server import RAGAgentMCPServer
 from src.tools.tool_registry import get_registry
 
@@ -650,7 +651,7 @@ def warm_response_cache(agent: Any, settings) -> None:
                         },
                     )
             except Exception as e:
-                logger.warning(f"Failed to cache Q&A pair '{question[:50]}': {e}")
+                logger.warning("Failed to cache Q&A pair (%s): %s", describe_text(question), e)
                 skipped += 1
 
         cached_count = len(qa_pairs) - skipped

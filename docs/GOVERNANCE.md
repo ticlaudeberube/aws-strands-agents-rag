@@ -50,7 +50,7 @@ Rules:
 | Control | Where | What it does |
 |---------|-------|--------------|
 | Bedrock Guardrail | `modules/guardrails` | Blocks unsafe or off-policy content. The app reads `BEDROCK_GUARDRAIL_ID` and `BEDROCK_GUARDRAIL_VERSION`. |
-| Guardrail metric | `src/agents/rag_routing.py` | Emits `answer/guardrail_blocked` to CloudWatch. Alarm pending (roadmap item 11). |
+| Guardrail metric | `src/agents/rag_routing.py` | Emits `answer/guardrail_blocked` to CloudWatch. Alarm in Terraform, not yet verified in AWS (roadmap item 11). |
 | Runtime thresholds | DynamoDB `<stage>-thresholds` | Read once at cold start. The app's IAM role has only `GetItem` and `Scan` on this table. |
 | Infrastructure review | Terraform | `plan` shows every change before `apply`. State is versioned in S3 with DynamoDB locking. |
 | Access | Cognito user pool | Invite-only sign-in. The API rejects requests without a valid token. See [AUTHENTICATION.md](AUTHENTICATION.md). |
@@ -81,7 +81,7 @@ Thresholds that are not in the table fall back to the defaults in
 - Threshold writes have no approval step or audit trail in the repo.
 - No registry for models or prompts. Changes are tracked through git and
   Terraform, not by version number.
-- The guardrail alarm does not exist yet (roadmap item 11).
+- The guardrail alarm is in Terraform but has not been verified in AWS (roadmap item 11).
 - Managed MLflow (SageMaker or Databricks) is not used. It would need a
   runtime integration, which the repo currently forbids.
 

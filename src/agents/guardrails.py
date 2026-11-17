@@ -153,6 +153,9 @@ def is_security_attack(question: str) -> bool:
 # In-scope anchor descriptions. The scope gate scores each query against these.
 # Changing them changes the calibrated thresholds, so re-run
 # scripts/eval_scope.py before editing.
+# Counter emitted when the scope gate's embedding call fails and the query is rejected.
+SCOPE_EMBEDDING_ERROR = "scope/embedding_error"
+
 ANCHORS: tuple[str, ...] = (
     "What is a vector database and how does it store embeddings?",
     "How does approximate nearest neighbor search work?",
@@ -223,6 +226,7 @@ class ScopeGate:
         question: str,
         query_vector: list[float] | None = None,
         history: list[dict] | None = None,
+        metric_emitter: Callable[[str], None] | None = None,
     ) -> bool:
         """Return True when the query is in scope.
 
@@ -233,6 +237,8 @@ class ScopeGate:
             history: Prior turns. When the last user turn exists, the gate embeds
                 that turn plus ``question``. The thresholds were calibrated on this
                 form, and follow-ups such as "what about its cost?" need it.
+            metric_emitter: Optional callback that receives ``scope/embedding_error``
+                when the embedding call fails.
         """
         try:
             prior = _last_user_turn(history)
@@ -245,6 +251,8 @@ class ScopeGate:
             best = max(_cosine(vector, anchor) for anchor in self._anchors())
         except Exception:
             logger.exception("[SCOPE_CHECK] Embedding scope check failed; rejecting query")
+            if metric_emitter is not None:
+                metric_emitter(SCOPE_EMBEDDING_ERROR)
             return False
         allowed = best >= self._threshold
         if not allowed:

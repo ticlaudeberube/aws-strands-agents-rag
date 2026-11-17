@@ -312,5 +312,5 @@ infrastructure/terraform/
     ├── compute/        # chat + indexing Lambdas, least-privilege IAM, secrets
     ├── api/            # HTTP API Gateway, Cognito, WAF
     ├── frontend/       # S3 (docs + SPA), CloudFront
-    └── observability/  # CloudWatch log groups + errors/total alarm, X-Ray notes
+    └── observability/  # CloudWatch log groups, errors/total, guardrail-block, and scope-error alarms, X-Ray notes
 ```

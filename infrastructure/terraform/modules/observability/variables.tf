@@ -54,6 +54,18 @@ variable "error_alarm_threshold" {
   default     = 10
 }
 
+variable "guardrail_block_alarm_threshold" {
+  description = "answer/guardrail_blocked count that trips the alarm within a single 5-minute window. A starting value; tune it from the block rate seen in roadmap item 4 validation."
+  type        = number
+  default     = 5
+}
+
+variable "scope_error_alarm_threshold" {
+  description = "scope/embedding_error count that trips the alarm within a single 5-minute window. The scope gate fails closed, so any error means queries are being rejected."
+  type        = number
+  default     = 1
+}
+
 variable "enable_alarm_sns_topic" {
   description = "When true, create an SNS topic and wire it as the alarm action (and OK action). Kept optional/simple; subscriptions are managed out-of-band."
   type        = bool

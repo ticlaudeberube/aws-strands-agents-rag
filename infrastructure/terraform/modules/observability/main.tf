@@ -50,6 +50,10 @@ locals {
   errors_total_metric_name = "errors/total"
 
   alarm_name = "${var.name_prefix}-errors-total"
+  # Metric names as emitted by the handler (src/tools/cloudwatch_metrics.py and
+  # src/agents/guardrails.py).
+  guardrail_blocked_metric_name = "answer/guardrail_blocked"
+  scope_error_metric_name       = "scope/embedding_error"
 }
 
 # ---------------------------------------------------------------------------
@@ -111,4 +115,44 @@ resource "aws_cloudwatch_metric_alarm" "errors_total" {
   ok_actions    = var.enable_alarm_sns_topic ? [aws_sns_topic.alarms[0].arn] : []
 
   tags = merge(var.tags, { Name = local.alarm_name })
+}
+
+# ---------------------------------------------------------------------------
+# answer/guardrail_blocked alarm (roadmap item 11): the Bedrock output Guardrail
+# blocked a generated answer. Sum over 5 minutes > threshold.
+# ---------------------------------------------------------------------------
+resource "aws_cloudwatch_metric_alarm" "guardrail_blocked" {
+  alarm_name          = "${var.name_prefix}-guardrail-blocked"
+  alarm_description   = "Bedrock output Guardrail blocks: Sum(${local.guardrail_blocked_metric_name}) > ${var.guardrail_block_alarm_threshold} in 5 minutes (namespace ${local.metric_namespace})."
+  namespace           = local.metric_namespace
+  metric_name         = local.guardrail_blocked_metric_name
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = var.guardrail_block_alarm_threshold
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = var.enable_alarm_sns_topic ? [aws_sns_topic.alarms[0].arn] : []
+  ok_actions          = var.enable_alarm_sns_topic ? [aws_sns_topic.alarms[0].arn] : []
+  tags                = merge(var.tags, { Name = "${var.name_prefix}-guardrail-blocked" })
+}
+
+# ---------------------------------------------------------------------------
+# scope/embedding_error alarm (roadmap item 20): the scope gate could not embed
+# a query and rejected it. Sum over 5 minutes >= threshold.
+# ---------------------------------------------------------------------------
+resource "aws_cloudwatch_metric_alarm" "scope_embedding_error" {
+  alarm_name          = "${var.name_prefix}-scope-embedding-error"
+  alarm_description   = "Scope gate embedding failures: Sum(${local.scope_error_metric_name}) >= ${var.scope_error_alarm_threshold} in 5 minutes (namespace ${local.metric_namespace}). Every query is rejected while this fires."
+  namespace           = local.metric_namespace
+  metric_name         = local.scope_error_metric_name
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = var.scope_error_alarm_threshold
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = var.enable_alarm_sns_topic ? [aws_sns_topic.alarms[0].arn] : []
+  ok_actions          = var.enable_alarm_sns_topic ? [aws_sns_topic.alarms[0].arn] : []
+  tags                = merge(var.tags, { Name = "${var.name_prefix}-scope-embedding-error" })
 }

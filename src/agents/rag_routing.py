@@ -597,6 +597,21 @@ def _build_web_result(
     )
 
 
+def _in_scope(
+    scope_gate: Callable[..., bool],
+    question: str,
+    query_vector: list[float] | None,
+    metric_emitter: Callable[[str], None] | None,
+) -> bool:
+    """Call the scope gate, passing the metric emitter only when one is set.
+
+    Gates without a ``metric_emitter`` keyword keep working unchanged.
+    """
+    if metric_emitter is None:
+        return scope_gate(question, query_vector, None)
+    return scope_gate(question, query_vector, None, metric_emitter=metric_emitter)
+
+
 def _scope_rejection(result_metrics: RoutingResult) -> RoutingResult:
     """Return the out-of-scope refusal used when the scope gate rejects a query."""
     logger.info("[ROUTING] Scope gate rejected query before retrieval")
@@ -750,7 +765,11 @@ def route_rag_query(
     search_question = _search_text(question, history, join_turns)
 
     # ---- Tier 0: force_web_search bypasses cache AND KB (Req 2.6) ----------
-    if force_web_search and scope_gate is not None and not scope_gate(search_question, None, None):
+    if (
+        force_web_search
+        and scope_gate is not None
+        and not _in_scope(scope_gate, search_question, None, metric_emitter)
+    ):
         return _scope_rejection(result_metrics)
     if force_web_search:
         logger.info("[ROUTING] force_web_search=True → bypassing cache and KB")
@@ -777,7 +796,9 @@ def route_rag_query(
     # ---- Scope gate: reuses the query vector, so no second embedding call ---
     # The vector is for the standalone search text, so the gate judges the same
     # text that retrieval uses.
-    if scope_gate is not None and not scope_gate(search_question, query_vector, None):
+    if scope_gate is not None and not _in_scope(
+        scope_gate, search_question, query_vector, metric_emitter
+    ):
         return _scope_rejection(result_metrics)
 
     # ---- Tier 1: cache check for non-temporal queries (Req 2.1, 2.2, 2.5) --

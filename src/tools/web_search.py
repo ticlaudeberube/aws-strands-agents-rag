@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 import requests
 
 from src.config.settings import Settings, get_settings
+from src.tools.log_utils import describe_text
 
 logger = logging.getLogger(__name__)
 
@@ -179,7 +180,7 @@ class TavilySearchClient:
             return [], "api_unavailable"
 
         try:
-            logger.info(f"[TAVILY] Web search for: {query}")
+            logger.info("[TAVILY] Web search for: %s", describe_text(query))
 
             payload = {
                 "api_key": self.api_key,

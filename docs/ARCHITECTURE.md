@@ -142,7 +142,7 @@ flowchart LR
     logs["Amazon CloudWatch Logs<br/>Lambda log groups"]
     metrics["Amazon CloudWatch Metrics<br/>StrandsRAG / stage"]
     xray["AWS X-Ray<br/>active tracing"]
-    alarm["CloudWatch alarm<br/>errors/total > 10 / 5 min"]
+    alarm["CloudWatch alarms<br/>errors/total > 10 / 5 min<br/>guardrail blocks<br/>scope embedding errors"]
     sns["Amazon SNS<br/>optional alarm notifications"]
 
     cf -->|"OAC · frontend/ only"| frontendbucket

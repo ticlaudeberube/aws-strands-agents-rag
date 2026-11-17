@@ -37,6 +37,7 @@ from src.agents.node_config import NodeConfigManager
 from src.agents.node_metrics import GraphMetrics, NodeMetrics
 from src.agents.topic_scope import OUT_OF_SCOPE_ANSWER
 from src.config import Settings
+from src.tools.log_utils import describe_text
 from src.tools import (
     InMemoryCache,
     OllamaClient,
@@ -354,7 +355,7 @@ def create_rag_graph(
     def topic_check_node(state: dict) -> dict:
         """Check if query is in scope (about databases, RAG, vector search, etc.)."""
         question = state.get("question", "")
-        logger.info(f"[TOPIC_CHECK] Processing: {question[:50]}...")
+        logger.info("[TOPIC_CHECK] Processing: %s", describe_text(question))
 
         # Record node execution start
         start_time = time.time()
@@ -386,7 +387,7 @@ def create_rag_graph(
     def security_check_node(state: dict) -> dict:
         """Check for security attacks and malicious input using LLM classification."""
         question = state.get("question", "")
-        logger.info(f"[SECURITY_CHECK] Processing: {question[:50]}...")
+        logger.info("[SECURITY_CHECK] Processing: %s", describe_text(question))
 
         # Record node execution start
         start_time = time.time()

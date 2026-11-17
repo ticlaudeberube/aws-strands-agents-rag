@@ -4,7 +4,7 @@ This roadmap tracks follow-up work for PII handling, Bedrock Guardrails, and
 document chunking. It is an implementation checklist, not a claim that the
 system is compliant or that AWS behavior has been validated.
 
-Items 1, 5, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
+Items 1, 5, 12, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
 other numbers stay the same because other docs cite them.
 
 Deployment work (applying the `dev` stack, secrets, the data-access policy, and
@@ -34,26 +34,21 @@ workloads continue to work.
 
 ## 3. Protect sensitive content in logs
 
-**Status:** Open. Decision: in production, logs must not contain user questions,
-answers, or matched PII. Lambda log retention is configured, but the application
-still logs question text.
+**Status:** Code change done; production verification open.
 
-- Current state: the topic and security checks log the first 50 characters of each
-  question at INFO (`src/agents/strands_graph_agent.py`). The web search logs the
-  full query at INFO (`src/tools/web_search.py`). Several `api_server.py` and
-  routing logs also include question text. A text search found about 25 matching
-  log calls, so verify each one.
-- Change: log question length, a hash, or the route taken instead of the text.
-  Log raw content only at DEBUG in local development.
-- Keep Guardrail traces disabled outside controlled debugging. Never log full
-  Guardrail or API responses by default.
-- For logs that may contain sensitive content, verify encryption (including
-  customer-managed KMS keys where required), least-privilege access, retention, and
-  deletion or export policies.
-- Add a test that fails if question or answer text reaches an INFO log.
+- Done: the topic and security checks, the web search, and the Q&A cache warning
+  log a length and a SHA-256 prefix (`src/tools/log_utils.py`) instead of question
+  text. A test (`tests/unit/test_tools/test_log_utils.py`) fails if a logger call
+  at INFO or higher interpolates question or query text.
+- Open: confirm that a production run writes no question or answer text to
+  CloudWatch. Record the result with the deployment.
+- Open: review encryption (including customer-managed KMS keys where required),
+  least-privilege access, retention, and deletion or export policies for logs
+  that may hold sensitive content. Keep Guardrail traces disabled outside
+  controlled debugging, and never log full Guardrail or API responses by default.
 
 **Acceptance:** A production run shows no question or answer text in CloudWatch
-logs. The logging test passes. Owners confirm encryption, access, and retention.
+logs. Owners confirm encryption, access controls, and retention.
 
 ## 4. Validate Guardrails in AWS
 
@@ -203,27 +198,24 @@ the eval automatically.
 below the documented floor, and passes on the current baseline.
 
 ## 11. Alert on Guardrail blocks
-**Status:** Metric implemented; no alarm or dashboard widget yet.
-- Add a CloudWatch alarm or dashboard widget for `answer/guardrail_blocked`
-  in `infrastructure/terraform/modules/observability`.
-- Set the alarm threshold from the block rate seen during item 4 validation.
-- Break out blocks by policy type if the rate is high enough to need tuning
-  (requires logging the intervening policy from the `ApplyGuardrail` response).
+
+**Status:** Alarm added in Terraform; not yet verified in AWS. Dashboard widget not
+added.
+
+- Done: `aws_cloudwatch_metric_alarm.guardrail_blocked` in
+  `infrastructure/terraform/modules/observability` alarms on
+  `answer/guardrail_blocked` (Sum over 5 minutes, threshold
+  `guardrail_block_alarm_threshold`, default 5).
+- Open: set the threshold from the block rate seen during item 4 validation.
+- Open: add a dashboard widget that shows the block rate next to
+  `answer/low_grounding`.
+- Open: confirm after deployment that the alarm fires on a forced block.
+- Later: break out blocks by policy type if the rate is high enough to need
+  tuning (requires logging the intervening policy from the `ApplyGuardrail`
+  response).
+
 **Acceptance:** A sustained rise in `answer/guardrail_blocked` raises an alarm,
 and the dashboard shows the block rate next to `answer/low_grounding`.
-
-## 12. Rotate the Tavily key that is in git history
-
-**Status:** Open. Remaining action: rotate the key. The file is no longer tracked. `.env.serverless-local` is ignored by
-`.gitignore`, and `git ls-files .env.serverless-local` prints nothing. The key is still
-in history: commits that touched the file (for example `f603202`) contain a
-`tvly-` key.
-
-Removing the file from the index does not remove the key from history, so the key
-must be rotated. Rewriting history is a separate decision that needs approval.
-
-**Acceptance:** The Tavily key is rotated in the Tavily dashboard and in every local
-`.env.serverless-local`. The old key is revoked.
 
 ## 13. Local guardrail parity
 
@@ -345,13 +337,16 @@ start time, are written to [EVAL_LOCAL.md](EVAL_LOCAL.md) or the deployment docs
 
 ## 20. Alert on scope-gate failures
 
-**Status:** Not implemented.
+**Status:** Metric and alarm added; not yet verified in AWS.
 
-The scope gate fails closed. If the embedding service is down, every query is
-rejected, and nothing reports it.
-
-- Log scope-gate errors as a metric, for example `scope/embedding_error`, and
-  add an alarm in `infrastructure/terraform/modules/observability`.
+- Done: when the scope gate's embedding call fails, `ScopeGate.allows` emits
+  `scope/embedding_error` (`src/agents/guardrails.py`). The router passes the
+  emitter through `_in_scope` (`src/agents/rag_routing.py`). Tests:
+  `tests/unit/test_agents/test_scope_embedding_metric.py`.
+- Done: `aws_cloudwatch_metric_alarm.scope_embedding_error` in
+  `infrastructure/terraform/modules/observability` alarms when the Sum is at least
+  `scope_error_alarm_threshold` (default 1) in 5 minutes.
+- Open: confirm after deployment that a forced embedding failure raises the alarm.
 
 **Acceptance:** A forced embedding failure raises the alarm.
 

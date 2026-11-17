@@ -89,6 +89,11 @@ This is a valid project feature and belongs in the active docs set when it refle
 The frontend checks backend health and exposes runtime status in the UI. This includes:
 
 - API connected/offline state
+- Health probes are serialized so a slow or aborted probe cannot overwrite a
+  newer result. The UI keeps the last usable Connected or Warning state through
+  one transient failure and requires consecutive failures before showing API
+  Offline. Health polling does not disable an active chat after one failed
+  probe.
 - health-check status updates
 - A visible warning when the API is reachable but the local vector DB is unavailable;
   knowledge-base search and persistent cached questions will not be available

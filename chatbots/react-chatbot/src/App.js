@@ -63,6 +63,16 @@ function App() {
   const messagesEndRef = useRef(null);
   const [authStatus, setAuthStatus] = useState(isAuthEnabled() ? 'checking' : 'disabled');
   const [authError, setAuthError] = useState('');
+  const apiStatusRef = useRef('checking');
+  const healthCheckInFlightRef = useRef(false);
+  const healthCheckIdRef = useRef(0);
+  const componentMountedRef = useRef(true);
+  const healthFailureCountRef = useRef(0);
+
+  const updateApiStatus = (status) => {
+    apiStatusRef.current = status;
+    setApiStatus(status);
+  };
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -71,6 +81,7 @@ function App() {
 
   // Check API status on mount
   useEffect(() => {
+    componentMountedRef.current = true;
     let cancelled = false;
     const init = async () => {
       // Serverless mode: establish a Cognito session (silent refresh) before
@@ -98,27 +109,39 @@ function App() {
 
     return () => {
       cancelled = true;
+      componentMountedRef.current = false;
     };
+    // checkApiStatus is intentionally stable through refs for the interval.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const checkApiStatus = async () => {
+    // Do not allow a slow probe to overlap the next scheduled probe. This also
+    // prevents an older response from overwriting a newer status.
+    if (healthCheckInFlightRef.current || !componentMountedRef.current) return;
+
+    healthCheckInFlightRef.current = true;
+    const healthCheckId = ++healthCheckIdRef.current;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(`${API_BASE_URL}/health`, {
         signal: controller.signal,
       });
+      if (!componentMountedRef.current || healthCheckId !== healthCheckIdRef.current) return;
+
       if (response.ok) {
         const data = await response.json();
+        healthFailureCountRef.current = 0;
         if (data.status === 'error') {
-          setApiStatus('error');
+          updateApiStatus('error');
           setApiWarning('');
           setWebSearchEnabled(false);
           return;
         }
         const vectorDbUnavailable =
           data.vector_db_available === false || data.status === 'warning';
-        setApiStatus(vectorDbUnavailable ? 'warning' : 'connected');
+        updateApiStatus(vectorDbUnavailable ? 'warning' : 'connected');
         setApiWarning(
           vectorDbUnavailable
             ? data.warning || 'The vector database is unavailable. Knowledge-base search and persistent cached questions are unavailable.'
@@ -127,20 +150,42 @@ function App() {
         setWebSearchEnabled(data.web_search_enabled === true);
         console.log('[App] Web search enabled:', data.web_search_enabled);
       } else {
-        setApiStatus('error');
+        healthFailureCountRef.current += 1;
+        // Keep a confirmed status through one transient probe failure. The
+        // initial check still reports an unavailable API immediately.
+        if (
+          (apiStatusRef.current === 'connected' || apiStatusRef.current === 'warning') &&
+          healthFailureCountRef.current < 2
+        ) {
+          return;
+        }
+        updateApiStatus('error');
         setWebSearchEnabled(false);
       }
     } catch (error) {
-      setApiStatus('error');
+      if (!componentMountedRef.current || healthCheckId !== healthCheckIdRef.current) return;
+      healthFailureCountRef.current += 1;
+      // A timeout, abort, or network blip is not enough to overturn a status
+      // confirmed by the last successful probe, especially during a chat.
+      if (
+        (apiStatusRef.current === 'connected' || apiStatusRef.current === 'warning') &&
+        healthFailureCountRef.current < 2
+      ) {
+        return;
+      }
+      updateApiStatus('error');
       setWebSearchEnabled(false);
     } finally {
       window.clearTimeout(timeoutId);
+      healthCheckInFlightRef.current = false;
     }
   };
 
   useEffect(() => {
     const healthCheckInterval = window.setInterval(checkApiStatus, 10000);
     return () => window.clearInterval(healthCheckInterval);
+    // checkApiStatus is intentionally read from the initial render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadCachedResponses = async () => {

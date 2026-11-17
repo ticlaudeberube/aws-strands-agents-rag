@@ -98,6 +98,51 @@ test.describe("RAG Chatbot - API Status & Health", () => {
     await expect(page.locator("button.send-btn")).toBeEnabled();
   });
 
+  test("should keep API connected after one transient health failure during an active question", async ({
+    page,
+  }) => {
+    let healthChecks = 0;
+    await page.route("**/health", (route) => {
+      healthChecks += 1;
+      if (healthChecks === 1) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: "ok",
+            vector_db_available: true,
+            web_search_enabled: false,
+          }),
+        });
+      }
+      return route.abort("failed");
+    });
+
+    await page.route("**/v1/chat/completions", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 12000));
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: 'data: {"choices":[{"delta":{"content":"response"}}]}\n\ndata: [STREAM_END]\n\n',
+      });
+    });
+
+    await page.goto("/");
+    await expect(page.getByText("API Connected")).toBeVisible();
+    await page.locator("textarea.chat-input").fill("What is a vector database?");
+    await page.locator("button.send-btn").click();
+
+    await page.waitForTimeout(10500);
+    await expect(page.getByText("API Offline")).toHaveCount(0);
+    await expect(page.getByText("API Connected")).toBeVisible();
+    await expect(page.locator("textarea.chat-input")).toBeDisabled();
+    await expect(page.getByText("response")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("textarea.chat-input")).toBeEnabled();
+    await expect(page.locator("button.send-btn")).toBeDisabled();
+    await page.locator("textarea.chat-input").fill("Follow-up question");
+    await expect(page.locator("button.send-btn")).toBeEnabled();
+  });
+
   test("should recover when the API becomes available after the page loads", async ({
     page,
   }) => {

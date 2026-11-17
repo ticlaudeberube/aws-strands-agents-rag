@@ -71,6 +71,75 @@ works across Claude, Nova, and Llama with no per-provider body code.
 
 ---
 
+## Canonical local-only validation procedure
+
+This procedure validates the serverless code path with local backing services. It
+never deploys to AWS or creates, changes, or deletes AWS resources. The wrapper
+uses real Bedrock inference, so AWS credentials are needed for model calls; the
+OpenSearch, Redis, and DynamoDB services remain local Docker containers.
+
+Run these commands from the repository root:
+
+1. Start only the local backing services:
+
+   ```bash
+   docker compose -f docker/docker-compose.yml up -d opensearch redis dynamodb
+   ```
+
+2. Wait until each service is ready, then confirm its endpoint:
+
+   ```bash
+   docker compose -f docker/docker-compose.yml ps opensearch redis dynamodb
+   curl -fsS http://localhost:9200/_cluster/health
+   docker exec agentcore-rag-redis redis-cli ping
+   curl -fsS http://localhost:8001/ -o /dev/null -w "dynamodb: %{http_code}\\n"
+   ```
+
+   OpenSearch must return cluster health JSON, Redis must print `PONG`, and
+   DynamoDB Local must return HTTP 200. Retry the checks while the containers'
+   health status is `starting`.
+
+3. Run the direct serverless pipeline check. It seeds only the local
+   `rag-kb`/`rag-cache` indexes and calls real Bedrock:
+
+   ```bash
+   uv run python scripts/run_serverless_local.py \
+     "What is a vector database and how does HNSW indexing help RAG?"
+   ```
+
+4. In a second terminal, start the local serverless API wrapper:
+
+   ```bash
+   uv run python scripts/serverless_api_server.py
+   ```
+
+   From the repository root, check health and send a chat request. The
+   `messages[].content` value must be a list of typed content blocks:
+
+   ```bash
+   curl -fsS http://localhost:8000/health
+   curl -fsS -X POST http://localhost:8000/v1/chat/completions \
+     -H 'Content-Type: application/json' \
+     -d '{
+       "model": "rag-agent",
+       "stream": false,
+       "messages": [{
+         "role": "user",
+         "content": [{"type": "text", "text": "What is a vector database?"}]
+       }]
+     }'
+   ```
+
+5. Run the integration suite with skipped-service reasons shown:
+
+   ```bash
+   uv run pytest tests/integration -rs
+   ```
+
+   This suite targets local services. It is not evidence that the AWS Terraform
+   dev stage is deployed or working. For AWS evidence, use the separate
+   authenticated API Gateway smoke procedure in `serverless-dev-prod-readiness`.
+
 ## Step 1 — Start the local backing services
 
 Start only the backing services from the consolidated `agentcore-rag` stack

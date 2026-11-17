@@ -13,10 +13,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.agents.topic_scope import OUT_OF_SCOPE_ANSWER
+
 __all__ = [
     "FALLBACK_USER_TURNS",
     "last_user_turn",
     "normalize_turns",
+    "drop_refused_turns",
     "prepare_history",
     "recent_user_questions",
     "retrieval_text",
@@ -95,6 +98,37 @@ def recent_user_questions(history: list[dict[str, Any]] | None, limit: int) -> l
     return questions[-limit:]
 
 
+def _refusal_texts() -> frozenset[str]:
+    """Return the refusal answers. ``guardrails`` imports this module, so the
+    security refusal is imported here rather than at module level."""
+    from src.agents.guardrails import SECURITY_REFUSAL_ANSWER
+
+    return frozenset({OUT_OF_SCOPE_ANSWER, SECURITY_REFUSAL_ANSWER})
+
+
+def drop_refused_turns(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Remove refused exchanges from prior turns.
+
+    An exchange is refused when its answer is an out-of-scope or security refusal.
+    The refused question and its refusal are dropped together, so a later follow-up
+    is not joined to off-topic text. Accepts ``{"role", "content"}`` messages and
+    ``{"question", "answer"}`` session rows.
+    """
+    refusals = _refusal_texts()
+    kept: list[dict[str, Any]] = []
+    for turn in turns:
+        if "question" in turn and "answer" in turn:
+            if turn.get("answer") not in refusals:
+                kept.append(turn)
+            continue
+        if turn.get("role") == _ASSISTANT_ROLE and turn.get("content") in refusals:
+            if kept and kept[-1].get("role") == _USER_ROLE:
+                kept.pop()
+            continue
+        kept.append(turn)
+    return kept
+
+
 def prepare_history(messages: list[dict[str, Any]] | None) -> list[dict[str, str]]:
     """Return prior turns as ``{"role", "content"}`` dicts with plain-text content.
 
@@ -115,7 +149,7 @@ def prepare_history(messages: list[dict[str, Any]] | None) -> list[dict[str, str
         text = _message_text(turn.get("content"))
         if text:
             prepared.append({"role": str(role), "content": text})
-    return prepared
+    return drop_refused_turns(prepared)
 
 
 def retrieval_text(

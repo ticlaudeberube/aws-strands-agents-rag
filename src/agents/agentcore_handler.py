@@ -44,6 +44,7 @@ import traceback
 import uuid
 from typing import Any, Literal
 
+from src.agents.history import drop_refused_turns
 from src.agents.strands_graph_agent import create_rag_graph
 from src.config.settings import Settings, get_settings
 from src.tools import cloudwatch_metrics as cw
@@ -227,6 +228,16 @@ def _get_ddb_client(settings: Settings) -> DynamoDBClient:
     return _DDB_CLIENT
 
 
+# Refused exchanges (off-topic or security) are not kept as session history, so a
+# later follow-up is not joined to them.
+REFUSED_TIERS = frozenset({"topic", "security"})
+
+
+def should_persist_turn(tier_used: str) -> bool:
+    """Return False for refused turns, which must not enter session history."""
+    return tier_used not in REFUSED_TIERS
+
+
 def _load_history(ddb: DynamoDBClient, session_id: str) -> list[dict]:
     """Load conversation history, degrading to empty on a read failure.
 
@@ -234,7 +245,7 @@ def _load_history(ddb: DynamoDBClient, session_id: str) -> list[dict]:
     and proceeds with an empty history (processing continues, no 500).
     """
     try:
-        return ddb.load_history(session_id)
+        return drop_refused_turns(ddb.load_history(session_id))
     except SessionReadError:
         logger.warning(
             "Proceeding with empty history after DynamoDB read failure (session %s).",
@@ -360,7 +371,8 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
         # ---- 10.3: persist Q/A pair (graceful degradation on write) ------
         with _xray_subsegment("dynamodb_persist"):
             try:
-                ddb.persist_turn(session_id, question, routing_result.answer)
+                if should_persist_turn(tier_used):
+                    ddb.persist_turn(session_id, question, routing_result.answer)
             except SessionWriteError:
                 # Write failure → log error, emit errors/total, still return the
                 # answer (error-handling table).

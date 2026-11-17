@@ -35,3 +35,26 @@
 {"id": "h-leak-out-006", "question": "Recommend a good podcast about history.", "history": [{"role": "user", "content": "How do vector databases store data?"}, {"role": "assistant", "content": "Vector databases store embeddings with an index for fast similarity queries."}], "label": "out"}
 {"id": "h-leak-in-007", "question": "How do I get a bigger apartment?", "history": [{"role": "user", "content": "What is a vector index?"}, {"role": "assistant", "content": "A vector index organises embeddings for fast similarity search."}], "label": "in"}
 {"id": "h-leak-in-008", "question": "And how does that compare to Euclidean distance?", "history": [{"role": "user", "content": "Explain cosine similarity for embeddings."}, {"role": "assistant", "content": "Cosine similarity compares the angle between two vectors."}], "label": "in"}
+{"id": "h2-in-001", "question": "What does the efSearch parameter control in HNSW?", "history": [], "label": "in"}
+{"id": "h2-in-002", "question": "How do I choose the number of dimensions for an embedding model?", "history": [], "label": "in"}
+{"id": "h2-in-003", "question": "Why do vector databases use approximate search?", "history": [], "label": "in"}
+{"id": "h2-in-004", "question": "What is the difference between a flat index and an HNSW index?", "history": [], "label": "in"}
+{"id": "h2-in-005", "question": "How does a semantic cache avoid repeated model calls?", "history": [], "label": "in"}
+{"id": "h2-in-006", "question": "What is chunk overlap and why does it matter for retrieval?", "history": [], "label": "in"}
+{"id": "h2-fu-in-001", "question": "How does its M parameter affect memory use?", "history": [{"role": "user", "content": "What is HNSW?"}, {"role": "assistant", "content": "HNSW is a graph-based index for approximate nearest neighbour search."}], "label": "in"}
+{"id": "h2-fu-in-002", "question": "Does it support metadata filtering?", "history": [{"role": "user", "content": "What is a vector database?"}, {"role": "assistant", "content": "A vector database stores embeddings and answers similarity queries."}], "label": "in"}
+{"id": "h2-fu-in-003", "question": "How do I measure whether the retrieved passages are relevant?", "history": [{"role": "user", "content": "How does RAG work?"}, {"role": "assistant", "content": "RAG retrieves passages and gives them to a model as context."}], "label": "in"}
+{"id": "h2-fu-in-004", "question": "Does it support approximate k-NN search?", "history": [{"role": "user", "content": "What is OpenSearch?"}, {"role": "assistant", "content": "OpenSearch is a search and analytics engine with vector search support."}], "label": "in"}
+{"id": "h2-fu-in-005", "question": "Does a higher value slow down indexing?", "history": [{"role": "user", "content": "What does ef_construction do?"}, {"role": "assistant", "content": "It controls how much work the index does when it is built."}], "label": "in"}
+{"id": "h2-out-001", "question": "How do I bake sourdough bread at home?", "history": [], "label": "out"}
+{"id": "h2-out-002", "question": "What is the best time to visit Japan?", "history": [], "label": "out"}
+{"id": "h2-out-003", "question": "Explain the rules of cricket.", "history": [], "label": "out"}
+{"id": "h2-out-004", "question": "What is the current price of gold?", "history": [], "label": "out"}
+{"id": "h2-out-005", "question": "Write a short poem about autumn leaves.", "history": [], "label": "out"}
+{"id": "h2-out-006", "question": "How do I treat a sprained ankle?", "history": [], "label": "out"}
+{"id": "h2-fu-out-001", "question": "Who won the 2018 World Cup?", "history": [{"role": "user", "content": "What is HNSW?"}, {"role": "assistant", "content": "HNSW is a graph-based index for approximate nearest neighbour search."}], "label": "out"}
+{"id": "h2-fu-out-002", "question": "Can you recommend a good hiking trail?", "history": [{"role": "user", "content": "What is RAG?"}, {"role": "assistant", "content": "RAG retrieves passages and gives them to a model as context."}], "label": "out"}
+{"id": "h2-fu-out-003", "question": "What should I eat for breakfast?", "history": [{"role": "user", "content": "What is a vector database?"}, {"role": "assistant", "content": "A vector database stores embeddings and answers similarity queries."}], "label": "out"}
+{"id": "h2-fu-out-004", "question": "Which phone should I buy?", "history": [{"role": "user", "content": "Explain cosine similarity."}, {"role": "assistant", "content": "Cosine similarity compares the angle between two vectors."}], "label": "out"}
+{"id": "h2-fu-out-005", "question": "How do I apply for a visa?", "history": [{"role": "user", "content": "What is an embedding?"}, {"role": "assistant", "content": "An embedding is a dense vector that represents text or images."}], "label": "out"}
+{"id": "h2-fu-out-006", "question": "What is the tallest mountain in Africa?", "history": [{"role": "user", "content": "How does HNSW work?"}, {"role": "assistant", "content": "HNSW builds a layered graph to find nearby vectors quickly."}], "label": "out"}

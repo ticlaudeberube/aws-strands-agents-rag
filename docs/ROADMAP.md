@@ -4,7 +4,7 @@ This roadmap tracks follow-up work for PII handling, Bedrock Guardrails, and
 document chunking. It is an implementation checklist, not a claim that the
 system is compliant or that AWS behavior has been validated.
 
-Items 1, 5, 12, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
+Items 1, 5, 12, 18, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
 other numbers stay the same because other docs cite them.
 
 Deployment detail and background are in [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
@@ -310,18 +310,6 @@ the runtime does not execute), and for `OUT_OF_SCOPE_ANSWER` in `rag_routing.py`
 **Acceptance:** One of the two options is applied, and the graph config and tests
 match it.
 
-## 18. Expand the held-out scope set
-
-**Status:** Not implemented. The held-out set has 37 questions, including 8 added for the
-follow-up leak. It needs at least 60.
-
-- Add 23 or more questions with realistic phrasing, including follow-ups and
-  near-miss out-of-scope questions.
-- Re-run the thresholds on the expanded set before changing them.
-
-**Acceptance:** The held-out set has at least 60 questions, and the production
-thresholds are re-confirmed or changed with recorded numbers.
-
 ## 19. Measure scope-gate latency and cold start
 
 **Status:** Not measured for serverless.
@@ -502,13 +490,18 @@ whose sources do not support it, get a refusal or a grounding caveat.
 
 ## 37. Remaining follow-up scope leaks
 
-**Status:** Open. After the follow-up floor, some out-of-scope follow-ups still pass.
+**Status:** Open, reduced. The follow-up floor and the refused-turn filter are in place.
+Held-out set: 60 questions, of which 28 are in scope and 32 out of scope. Recorded numbers:
 
-- Local (floor 0.40): tuning `s-out-006`, `s-out-011`, `s-fu-out-006`, `s-leak-out-008`.
-  Held-out `h-leak-out-006`.
-- Serverless (floor 0.18): tuning `s-out-006`, `s-out-011`. Held-out none.
-- The floor checks only the last user turn. Production joins up to `followup_user_turns`
-  turns, so check the floor with the production join as well.
+- Local (floor 0.40, nomic): held-out leaks 9 of 32 before the floor, 3 of 32 after.
+  In-scope blocked: 0 of 28. Remaining: `h-leak-out-006`, `h2-fu-out-002`, `h2-fu-out-005`.
+- Serverless (floor 0.18, Titan PCA): held-out leaks 7 of 32 before the floor, 1 of 32
+  after. In-scope blocked: 2 of 28 (`h-fu-in-001`, `h2-in-005`). Remaining: `h2-fu-out-005`.
+  A floor of 0.25 removes that leak but blocks one more in-scope question.
+- Refused turns are no longer stored or reused as history (serverless persist, local
+  history filter), so an off-topic turn cannot be joined to a later follow-up.
+- The sets have one prior turn per follow-up. Production joins up to `FOLLOWUP_USER_TURNS`
+  turns, so check the floor with multi-turn histories.
 
 **Acceptance:** No out-of-scope follow-up in the tuning or held-out sets passes the gate,
 and the in-scope follow-ups that the floor blocks are reviewed.

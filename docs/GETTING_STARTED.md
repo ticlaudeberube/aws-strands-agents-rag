@@ -148,6 +148,10 @@ Set `SCOPE_FOLLOWUP_FLOOR` to override the default: `0.40` for local and `0.18` 
 serverless (Titan). Both were calibrated on `eval/scope_labels.jsonl` and checked on
 `eval/scope_heldout.jsonl`.
 
+Refused questions (off-topic or security) are not kept as conversation history. The serverless
+handler does not store them, and the local history drops them, so a later follow-up is not
+joined to off-topic text.
+
 ### Follow-up history depth
 
 `FOLLOWUP_USER_TURNS` (code default `3`, range 1-20) sets how many recent user

@@ -143,6 +143,67 @@ test.describe("RAG Chatbot - API Status & Health", () => {
     await expect(page.locator("button.send-btn")).toBeEnabled();
   });
 
+  test("should keep API connected through two scheduled health failures during an active question", async ({
+    page,
+  }) => {
+    let healthChecks = 0;
+    let scheduledHealthFailures = 0;
+    let requestCompleted = false;
+    await page.route("**/health", (route) => {
+      healthChecks += 1;
+      if (healthChecks === 1) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: "ok",
+            vector_db_available: true,
+            web_search_enabled: false,
+          }),
+        });
+      }
+      if (!requestCompleted && healthChecks <= 3) {
+        scheduledHealthFailures += 1;
+        return route.abort("failed");
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "ok",
+          vector_db_available: true,
+          web_search_enabled: false,
+        }),
+      });
+    });
+
+    await page.route("**/v1/chat/completions", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 29000));
+      requestCompleted = true;
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: 'data: {"choices":[{"delta":{"content":"long response"}}]}\n\ndata: [STREAM_END]\n\n',
+      });
+    });
+
+    await page.goto("/");
+    await expect(page.getByText("API Connected")).toBeVisible();
+    await page.locator("textarea.chat-input").fill("What is a vector database?");
+    await page.locator("button.send-btn").click();
+
+    await expect.poll(() => scheduledHealthFailures, { timeout: 35000 }).toBe(2);
+    await expect(page.getByText("API Offline")).toHaveCount(0);
+    await expect(page.locator("textarea.chat-input")).toBeDisabled();
+    await expect(page.getByText("long response")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("textarea.chat-input")).toBeEnabled();
+    await expect(page.locator("button.send-btn")).toBeDisabled();
+    await expect.poll(() => healthChecks, { timeout: 10000 }).toBe(4);
+    await expect(page.getByText("API Connected")).toBeVisible();
+    await page.locator("textarea.chat-input").fill("Follow-up question");
+    await expect(page.locator("button.send-btn")).toBeEnabled();
+  });
+
   test("should recover when the API becomes available after the page loads", async ({
     page,
   }) => {

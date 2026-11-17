@@ -68,6 +68,7 @@ function App() {
   const healthCheckIdRef = useRef(0);
   const componentMountedRef = useRef(true);
   const healthFailureCountRef = useRef(0);
+  const requestActiveRef = useRef(false);
 
   const updateApiStatus = (status) => {
     apiStatusRef.current = status;
@@ -150,11 +151,16 @@ function App() {
         setWebSearchEnabled(data.web_search_enabled === true);
         console.log('[App] Web search enabled:', data.web_search_enabled);
       } else {
+        const hasKnownUsableStatus =
+          apiStatusRef.current === 'connected' || apiStatusRef.current === 'warning';
+        if (requestActiveRef.current && hasKnownUsableStatus) {
+          return;
+        }
         healthFailureCountRef.current += 1;
         // Keep a confirmed status through one transient probe failure. The
         // initial check still reports an unavailable API immediately.
         if (
-          (apiStatusRef.current === 'connected' || apiStatusRef.current === 'warning') &&
+          hasKnownUsableStatus &&
           healthFailureCountRef.current < 2
         ) {
           return;
@@ -162,13 +168,18 @@ function App() {
         updateApiStatus('error');
         setWebSearchEnabled(false);
       }
-    } catch (error) {
+    } catch {
       if (!componentMountedRef.current || healthCheckId !== healthCheckIdRef.current) return;
+      const hasKnownUsableStatus =
+        apiStatusRef.current === 'connected' || apiStatusRef.current === 'warning';
+      if (requestActiveRef.current && hasKnownUsableStatus) {
+        return;
+      }
       healthFailureCountRef.current += 1;
       // A timeout, abort, or network blip is not enough to overturn a status
       // confirmed by the last successful probe, especially during a chat.
       if (
-        (apiStatusRef.current === 'connected' || apiStatusRef.current === 'warning') &&
+        hasKnownUsableStatus &&
         healthFailureCountRef.current < 2
       ) {
         return;
@@ -221,6 +232,7 @@ function App() {
       isStreaming: true
     });
     setMessages((prev) => [...prev, assistantMessage]);
+    requestActiveRef.current = true;
 
     try {
       const startTime = Date.now();
@@ -572,7 +584,9 @@ function App() {
         return newMessages;
       });
     } finally {
+      requestActiveRef.current = false;
       setIsLoading(false);
+      checkApiStatus();
     }
   };
 

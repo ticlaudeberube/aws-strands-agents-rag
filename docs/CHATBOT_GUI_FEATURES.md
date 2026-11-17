@@ -92,8 +92,11 @@ The frontend checks backend health and exposes runtime status in the UI. This in
 - Health probes are serialized so a slow or aborted probe cannot overwrite a
   newer result. The UI keeps the last usable Connected or Warning state through
   one transient failure and requires consecutive failures before showing API
-  Offline. Health polling does not disable an active chat after one failed
-  probe.
+  Offline. During an active chat request, timeout, network, aborted, and non-OK
+  health failures do not replace a known usable status or disable the chat
+  controls. The client runs a fresh health probe after the request settles so a
+  real outage is detected and a successful probe restores the correct Connected
+  or Warning state.
 - health-check status updates
 - A visible warning when the API is reachable but the local vector DB is unavailable;
   knowledge-base search and persistent cached questions will not be available

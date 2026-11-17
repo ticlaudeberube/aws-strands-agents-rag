@@ -1,0 +1,26 @@
+{
+  "id": "FEAT-002",
+  "type": "fix",
+  "description": "Keep the React API status usable during an active chat despite timeout/abort health probes, restore status after the request, and extend the Playwright regression to cover two failed scheduled probes.",
+  "status": "completed",
+  "steps": [
+    "In chatbots/react-chatbot/src/App.js, add a request-active ref because the mount-created health poller cannot rely on the render-time isLoading closure. Set it for both local streaming and serverless request paths, and clear it in finally.",
+    "While a known Connected or Warning status has an active request, suppress only timeout/network/non-ok health failures from changing the indicator to error or disabling controls. Preserve the existing initial outage and real-failure behavior, and trigger a fresh health probe after the request settles so a real outage is still detected and a successful probe restores Connected/Warning and related flags.",
+    "Extend chatbots/react-chatbot/e2e/chatbot-status.spec.ts by preserving the existing one-failure test and adding a focused scenario whose mocked request lasts past two 10-second probe schedules, aborts both scheduled probes, asserts API Offline never appears while the request is active, then asserts the response and enabled input after completion. Make the post-request health response successful so recovery is verified without weakening the existing outage-recovery test.",
+    "Update docs/API_SERVER.md and docs/CHATBOT_GUI_FEATURES.md to describe the active-request protection and post-request health recheck. Do not change API payloads, MCP configuration, infrastructure, or unrelated status tests.",
+    "Run the focused Chromium status spec, the React production build, and any practical frontend checks; record outcomes here."
+  ],
+  "acceptance_criteria": [
+    "A long active chat does not display API Offline or disable the input because of timeout/abort health probes while the request is still active.",
+    "The request response completes and the input is enabled afterward, with a fresh health result restoring the correct Connected or Warning state.",
+    "A genuine unavailable API still reaches API Offline through the existing health failure path, and the existing recovery test remains intact.",
+    "The browser regression deterministically exercises two scheduled health-probe failures rather than relying on a keyword or arbitrary retry heuristic, and the React production build succeeds."
+  ],
+  "verification": [
+    "cd chatbots/react-chatbot && npx playwright test e2e/chatbot-status.spec.ts --project=chromium --workers=1 --grep \"two scheduled health failures\" --reporter=line",
+    "cd chatbots/react-chatbot && npx playwright test e2e/chatbot-status.spec.ts --project=chromium --workers=1 --grep \"transient health failure|two scheduled health failures|recover when the API becomes available\" --reporter=line",
+    "cd chatbots/react-chatbot && CI=true npm run build"
+  ],
+  "blocked_reason": null,
+  "findings": "Implemented requestActiveRef protection in App.js for local streaming and serverless requests. Active requests preserve a known Connected or Warning state through timeout, network, aborted, and non-OK health probe failures, while genuine health responses with status error still follow the existing failure path. The request finally block clears the ref, resets loading, and triggers a post-request health probe. Added the two-scheduled-failures browser regression while preserving the existing one-failure and recovery tests. Updated API_SERVER.md and CHATBOT_GUI_FEATURES.md with the active-request protection and post-request recheck behavior. Verification passed: npx playwright test e2e/chatbot-status.spec.ts --project=chromium --workers=1 --grep \"two scheduled health failures\" --reporter=line (1 passed, after one initial implementation failure exposed abort handling); npx playwright test e2e/chatbot-status.spec.ts --project=chromium --workers=1 --grep \"transient health failure|two scheduled health failures|recover when the API becomes available\" --reporter=line (3 passed); CI=true npm run build (compiled successfully)."
+}

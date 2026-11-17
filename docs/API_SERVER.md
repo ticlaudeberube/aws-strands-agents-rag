@@ -14,7 +14,11 @@ the configured vector DB cannot be reached. The API remains available for health
 knowledge-base search and persistent cached questions are unavailable. The
 React client displays this warning without treating the API as offline.
 The client also rechecks API health every 10 seconds so it can recover from
-an API server that was unavailable when the page loaded. The health response's `warning` field
+an API server that was unavailable when the page loaded. During an active chat request,
+timeout, network, aborted, and non-OK health probes do not replace a known Connected or
+Warning state with Offline or disable the chat controls. The client performs a fresh health
+probe after the request settles, so a real outage is still detected and a successful probe
+restores the correct Connected or Warning state. The health response's `warning` field
 reports a vector DB problem, so the GUI does not show a stale connected status.
 
 The health response's `vector_db` and `vector_db_available` fields are provider-neutral.

@@ -17,7 +17,7 @@ This is the current, active documentation set for the project.
 - [ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md) — layered anti-hallucination design, thresholds, and observability
 - [EVAL_LOCAL.md](EVAL_LOCAL.md) — local MLflow evaluation harness (usage and interpretation)
 - [GOVERNANCE.md](GOVERNANCE.md) — how local MLflow evidence and production controls govern changes to thresholds and infrastructure
-- [ROADMAP.md](ROADMAP.md) — follow-up work for Guardrails, PII handling, token-aware chunking, and the eval loop
+- [ROADMAP.md](ROADMAP.md) — follow-up work for Guardrails, PII handling, chunking, the eval loop, scope and context handling, and Strands options
 
 ## Deployment
 
@@ -25,7 +25,7 @@ This is the current, active documentation set for the project.
 - [AUTHENTICATION.md](AUTHENTICATION.md) — Cognito sign-in, invite-only user management, API JWT authorization
 - [infrastructure/terraform/DEPLOYMENT.md](../infrastructure/terraform/DEPLOYMENT.md) — Terraform deployment runbook (prerequisites, state bootstrap, deploy and teardown)
 - [docker/README.md](../docker/README.md) — the local Docker stack (OpenSearch, Redis, DynamoDB Local)
-- [SERVERLESS_LOCAL.md](SERVERLESS_LOCAL.md) — run serverless mode locally (real Bedrock + local OpenSearch/Redis)
+- [SERVERLESS_LOCAL.md](SERVERLESS_LOCAL.md) — run serverless-local (real Bedrock + local OpenSearch/Redis/DynamoDB)
 - [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md) — what stands between local serverless and a real AWS deploy
 
 ## Interfaces and tooling

@@ -1,8 +1,7 @@
 """Unit tests for shared backend Protocols.
 
 Verifies that the local clients conform structurally to the shared Protocols.
-The Milvus adapter shims were removed with the Milvus engine; both modes now
-use OpenSearch directly, which conforms to VectorStore/SemanticCache by shape.
+Both modes use OpenSearch directly, which conforms to VectorStore/SemanticCache by shape.
 """
 
 from __future__ import annotations

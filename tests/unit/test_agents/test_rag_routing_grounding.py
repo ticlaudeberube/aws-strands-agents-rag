@@ -6,7 +6,7 @@ the LLM to generate an answer from weak/empty context (which invites
 fabrication), the router returns :data:`NO_GROUNDING_ANSWER`.
 
 The router is written purely against the backend *protocols*, so these tests
-use lightweight in-memory fakes and never require Milvus/OpenSearch/Redis.
+use lightweight in-memory fakes and never require OpenSearch/Redis.
 """
 
 from __future__ import annotations

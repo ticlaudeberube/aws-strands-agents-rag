@@ -1,9 +1,8 @@
 # Root module composition.
 #
 # This root module wires together the serverless stack from focused child
-# modules. For task 13.1 only the `networking` module is composed; the data,
-# compute, api, frontend, and observability modules are added by later tasks
-# (14-18) at the clearly-marked placeholders below.
+# modules: networking, data, guardrails, compute, api, frontend, and
+# observability.
 
 provider "aws" {
   region = var.aws_region

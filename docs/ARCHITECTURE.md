@@ -1,9 +1,10 @@
 # Architecture
 
-The current codebase supports two deployment modes with the same core Strands workflow:
+The current codebase has two `DEPLOYMENT_MODE` values (`local` and `serverless`) with the same core Strands workflow. `serverless` runs as serverless-local or AWS (cloud):
 
-- Local mode: FastAPI + Ollama + vector DB
-- Serverless AWS mode: API Gateway + VPC-attached Lambda + Bedrock + OpenSearch Serverless
+- Local mode: FastAPI + Ollama + local OpenSearch container
+- Serverless-local: the `serverless` code path against local DynamoDB Local, OpenSearch, and Redis containers, with real Bedrock calls
+- AWS (cloud) mode: API Gateway + VPC-attached Lambda + Bedrock + OpenSearch Serverless
 
 ## Shared workflow
 
@@ -19,7 +20,7 @@ User query
      -> source output
 ```
 
-The Strands graph is the shared application flow. The grounding retry and the
+The graph built by `create_rag_graph` is the shared application flow. The grounding retry and the
 scope and security checks are anti-hallucination defenses; see
 [docs/ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md) (Layers 3 and 4) for the
 full design.
@@ -60,6 +61,24 @@ retrieval remains unfiltered by default. The semantic response-cache index
 continues to use vector-only search. See
 [docs/GETTING_STARTED.md](GETTING_STARTED.md) for configuration and tuning.
 
+## Knowledge base
+
+The knowledge base is the Milvus product documentation, downloaded to
+`document_loaders/milvus_docs/en` and indexed into OpenSearch (`rag-kb`). The
+application answers questions about Milvus from that text. The directory name is
+historical.
+
+## Frameworks
+
+**Strands Agents** (`strands-agents`, pinned to `>=1.27.0` in `pyproject.toml`) is an open-source Python SDK for building LLM agents. This project uses it in two places:
+
+- `topic_agent` and `security_agent` in `src/agents/strands_graph_agent.py` are `strands.Agent` instances. Each has a system prompt, a fast model, and no tools (`tools=[]`). They classify a question as in scope or safe.
+- The Lambda package installs the `strands-agents[otel]` extra. The ADOT wrapper instruments it at runtime (see the OpenTelemetry section in [ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md)).
+
+The three-node flow is not Strands' multi-agent graph. `create_rag_graph` in the same file builds the node and edge definitions in project code. Retrieval, caching, grounding, web fallback, and answer generation call the project's own clients (`OllamaClient` or `BedrockClient`) directly. No Strands tool or `@tool` function is used.
+
+**AgentCore** is an AWS managed service for running agents, with runtime, memory, gateway, and identity features. This project does not deploy it. The Terraform deploys the Lambda handler (`agentcore_handler.lambda_handler`) directly. The name remains in the handler filename, in the Docker Compose project name (`agentcore-rag`), and in the `bedrock-agentcore` MCP server, which gives Kiro access to AgentCore documentation and resources during development.
+
 ## Local mode
 
 Local mode is the default path for development and debugging.
@@ -69,9 +88,9 @@ Local mode is the default path for development and debugging.
 - A local OpenSearch container for retrieval
 - Docker Compose for the consolidated `agentcore-rag` local stack
 
-## Serverless AWS mode
+## AWS (cloud) mode
 
-Serverless mode is the cloud deployment path. The graph below reflects the
+AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the Terraform-deployed stack. The graph below reflects the
 Terraform-defined stack. The initial cloud deployment is still pending; see
 [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
 
@@ -103,7 +122,7 @@ flowchart LR
     frontendbucket[("Amazon S3<br/>private bucket<br/>frontend/ + documents/")]
 
     subgraph vpc["VPC · private multi-AZ subnets · no NAT or IGW"]
-      chat["AWS Lambda<br/>chat / Strands graph"]
+      chat["AWS Lambda<br/>chat / RAG graph"]
       indexing["AWS Lambda<br/>document indexing"]
       redis[("Amazon ElastiCache<br/>Redis · TLS")]
       aossvpce["AOSS interface<br/>VPC endpoint"]
@@ -233,7 +252,7 @@ Use local mode when:
 - you want Ollama with a local OpenSearch vector DB
 - you need offline or quick demos
 
-Use serverless mode when:
+Use the serverless code path (AWS (cloud) or serverless-local) when:
 - you are deploying to AWS
 - you want Bedrock/OpenSearch managed infrastructure
 - you need the production cloud stack

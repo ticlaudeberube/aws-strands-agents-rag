@@ -4,8 +4,11 @@ This roadmap tracks follow-up work for PII handling, Bedrock Guardrails, and
 document chunking. It is an implementation checklist, not a claim that the
 system is compliant or that AWS behavior has been validated.
 
-Items 1, 5, and 12 were closed or reframed and their numbers are not reused. The
+Items 1, 5, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
 other numbers stay the same because other docs cite them.
+
+Deployment work (applying the `dev` stack, secrets, the data-access policy, and
+document upload) is tracked in [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md), not here.
 
 ## 2. Enforce Guardrail use for model inference
 
@@ -31,23 +34,26 @@ workloads continue to work.
 
 ## 3. Protect sensitive content in logs
 
-**Status:** Partially covered; Lambda log retention is configured, but
-PII-specific logging controls need review.
+**Status:** Open. Decision: in production, logs must not contain user questions,
+answers, or matched PII. Lambda log retention is configured, but the application
+still logs question text.
 
-- Inventory application logs, Bedrock model invocation logging, Guardrail
-  traces, and any exported logs; confirm which are enabled and whether they
-  capture raw prompts, answers, or matched PII.
-- Keep Guardrail trace disabled outside controlled debugging, and never log raw
-  content or full Guardrail/API responses by default.
+- Current state: the topic and security checks log the first 50 characters of each
+  question at INFO (`src/agents/strands_graph_agent.py`). The web search logs the
+  full query at INFO (`src/tools/web_search.py`). Several `api_server.py` and
+  routing logs also include question text. A text search found about 25 matching
+  log calls, so verify each one.
+- Change: log question length, a hash, or the route taken instead of the text.
+  Log raw content only at DEBUG in local development.
+- Keep Guardrail traces disabled outside controlled debugging. Never log full
+  Guardrail or API responses by default.
 - For logs that may contain sensitive content, verify encryption (including
-  customer-managed KMS keys where required), least-privilege access, retention,
-  and deletion/export policies.
-- Add tests or checks that prevent sensitive user content from being written
-  to application logs.
+  customer-managed KMS keys where required), least-privilege access, retention, and
+  deletion or export policies.
+- Add a test that fails if question or answer text reaches an INFO log.
 
-**Acceptance:** Logging configuration and representative log output are
-reviewed; owners can demonstrate encryption, access controls, and retention
-appropriate to the data classification.
+**Acceptance:** A production run shows no question or answer text in CloudWatch
+logs. The logging test passes. Owners confirm encryption, access, and retention.
 
 ## 4. Validate Guardrails in AWS
 
@@ -206,16 +212,18 @@ below the documented floor, and passes on the current baseline.
 **Acceptance:** A sustained rise in `answer/guardrail_blocked` raises an alarm,
 and the dashboard shows the block rate next to `answer/low_grounding`.
 
-## 12. Remove the tracked serverless env file that holds a Tavily key
-**Status:** Open. `.env.serverless-local` is tracked by git and contains a live
-`TAVILY_API_KEY`. The scope-gate and eval commits it used to track are done
-(`9a9703a`, `69588c8`).
+## 12. Rotate the Tavily key that is in git history
 
-Removing the file from the index does not remove the key from git history, so the
-key must be rotated.
+**Status:** Open. Remaining action: rotate the key. The file is no longer tracked. `.env.serverless-local` is ignored by
+`.gitignore`, and `git ls-files .env.serverless-local` prints nothing. The key is still
+in history: commits that touched the file (for example `f603202`) contain a
+`tvly-` key.
 
-**Acceptance:** The Tavily key is rotated. `.env.serverless-local` is ignored by
-`.gitignore` and untracked (`git ls-files .env.serverless-local` prints nothing).
+Removing the file from the index does not remove the key from history, so the key
+must be rotated. Rewriting history is a separate decision that needs approval.
+
+**Acceptance:** The Tavily key is rotated in the Tavily dashboard and in every local
+`.env.serverless-local`. The old key is revoked.
 
 ## 13. Local guardrail parity
 
@@ -401,6 +409,28 @@ same chunks, before any production index is rebuilt. The Titan rows in
 rewritten before this candidate can be measured again. Drop the leftover local test
 indexes with `curl -X DELETE localhost:9200/rag-kb-ctl-rand,rag-kb-ctl-pca` if
 they still exist.
+
+## 26. Option: make retrieval a Strands tool
+
+**Status:** Option, not started. Needs an eval baseline first.
+
+- Today the topic and security agents use Strands with no tools. Retrieval,
+  caching, and generation are project code.
+- Wrap retrieval as a `@tool` function on a Strands agent. Strands
+  OpenTelemetry would then trace each tool call in the Lambda.
+- Measure before and after with `scripts/eval_local.py`. Keep the change only if
+  the pass rate, grounding, and latency hold.
+
+## 27. Option: evaluate the Strands graph class
+
+**Status:** Option, not started.
+
+- `create_rag_graph` builds the routing graph in project code. The Strands SDK
+  also has a graph class.
+- Read the SDK documentation and confirm that it supports the early-exit
+  conditional routing used by the topic and security checks. Do not switch
+  without that confirmation.
+- Compare trace output and test coverage against the current graph.
 
 ## Operational notes
 

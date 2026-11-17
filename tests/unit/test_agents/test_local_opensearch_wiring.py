@@ -1,6 +1,6 @@
 """Tests for the create_rag_graph Local-Mode OpenSearch wiring.
 
-Local Mode is OpenSearch-backed (the Milvus engine was removed). These tests
+Local Mode is OpenSearch-backed. These tests
 assert the wiring (OpenSearch client as both vector_store and semantic_cache,
 Ollama llm, cache per REDIS_CACHE_ENABLED, kb_index = rag-kb).
 
@@ -68,7 +68,7 @@ def test_local_opensearch_wires_client_as_vector_store_and_cache() -> None:
     assert backends["semantic_cache"] is backends["vector_store"]
     # LLM is Ollama (the injected fake), not Bedrock.
     assert isinstance(backends["llm"], _FakeOllama)
-    # KB index is the OpenSearch index, not the Milvus collection name.
+    # KB index is the OpenSearch index name.
     assert graph["kb_index"] == "rag-kb"
     assert graph["deployment_mode"] == "local"
 

@@ -1,6 +1,6 @@
 # AWS deployment gaps
 
-What stands between "serverless mode works locally" (see
+What stands between "serverless-local works" (see
 [SERVERLESS_LOCAL.md](./SERVERLESS_LOCAL.md)) and a working **AWS** deployment.
 This complements the deploy runbook in
 [infrastructure/terraform/DEPLOYMENT.md](../infrastructure/terraform/DEPLOYMENT.md).

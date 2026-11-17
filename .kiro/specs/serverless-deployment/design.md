@@ -1,13 +1,15 @@
-# Design Document: Dual-Mode Deployment (Local Strands + Serverless AWS)
+# Design Document: Dual-Mode Deployment (Local + AWS (cloud))
+
+> Status note (current architecture): Local Mode runs on the local OpenSearch container. The AWS (cloud) stack is Terraform-defined under `infrastructure/terraform/` and is not applied yet. The Lambda handler runs the Strands graph directly. No AgentCore runtime is deployed; `agentcore_handler.py` is only the handler module name. Requirement text that mentions AgentCore or Milvus is kept as the original requirement record.
 
 ## Overview
 
 This design documents a **dual-mode deployment architecture** for the Strands Agents RAG application. The same core application runs in two first-class, fully supported modes:
 
-- **Local Mode** (`deployment_mode = "local"`) — a self-contained developer stack running on `localhost`: FastAPI as the HTTP server, Ollama for LLM inference and embeddings, Milvus (via Docker) as the vector database, in-memory Python dictionaries for the hot cache layers, a Milvus `response_cache` collection for the semantic cache, and the React chatbot served locally. No cloud account or network dependency is required.
-- **Serverless Mode** (`deployment_mode = "serverless"`) — a fully managed AWS deployment where every component maps to a managed service: Lambda + AgentCore for compute, Bedrock for inference/embeddings, OpenSearch Serverless for vector search, ElastiCache Redis + OpenSearch for the distributed cache, API Gateway + Cognito for the edge, and CloudFront + S3 for the frontend.
+- **Local Mode** (`deployment_mode = "local"`) — a self-contained developer stack running on `localhost`: FastAPI as the HTTP server, Ollama for LLM inference and embeddings, a local OpenSearch container (via Docker) as the vector database, in-memory Python dictionaries for the hot cache layers, the OpenSearch `rag-cache` index for the semantic cache, and the React chatbot served locally. No cloud account or network dependency is required.
+- **Serverless Mode** (`deployment_mode = "serverless"`) — a fully managed AWS deployment where every component maps to a managed service: Lambda for compute, Bedrock for inference/embeddings, OpenSearch Serverless for vector search, ElastiCache Redis + OpenSearch for the distributed cache, API Gateway + Cognito for the edge, and CloudFront + S3 for the frontend.
 
-The two modes are **not** separate codebases. They share the same three-node Strands graph (`TopicChecker → SecurityChecker → RAGWorker`) and the same business logic. The only thing that changes between modes is which **backend clients** are injected into the graph. This is achieved through a dual-mode factory (`create_rag_graph`) that reads `settings.deployment_mode` and wires the appropriate backends. Local Mode uses `OllamaClient` + `MilvusVectorDB` + in-memory/Milvus caches; Serverless Mode uses `BedrockClient` + `OpenSearchClient` + `RedisCache`.
+The two modes are **not** separate codebases. They share the same three-node Strands graph (`TopicChecker → SecurityChecker → RAGWorker`) and the same business logic. The only thing that changes between modes is which **backend clients** are injected into the graph. This is achieved through a dual-mode factory (`create_rag_graph`) that reads `settings.deployment_mode` and wires the appropriate backends. Local Mode uses `OllamaClient` + local OpenSearch (`rag-kb`, `rag-cache`) + in-memory caches; Serverless Mode uses `BedrockClient` + `OpenSearchClient` + `RedisCache`.
 
 The core execution logic for Local Mode lives in `src/agents/strands_graph_agent.py` (`StrandsGraphRAGAgent`), driven by `api_server.py` (FastAPI). The core execution logic for Serverless Mode lives in `src/agents/agentcore_handler.py` (the Lambda entry-point). Both drive the identical graph.
 
@@ -25,13 +27,13 @@ The core execution logic for Local Mode lives in `src/agents/strands_graph_agent
 - Migrating to an ECS/Fargate container architecture — out of scope.
 - Real-time WebSocket streaming in Serverless Mode — synchronous REST only for this iteration (local FastAPI streaming is unaffected).
 - Multi-region active-active deployment.
-- Running Ollama/Milvus inside Lambda — Local Mode backends are explicitly local-only.
+- Running Ollama or the local containers inside Lambda — Local Mode backends are explicitly local-only.
 
 ---
 
 ## Local Mode (First-Class Deployment)
 
-Local Mode is the default developer experience and a fully supported runtime target in its own right. It runs entirely on the developer's machine (plus Docker for Milvus) with no cloud dependency.
+Local Mode is the default developer experience and a fully supported runtime target in its own right. It runs entirely on the developer's machine (plus Docker for OpenSearch) with no cloud dependency.
 
 ### Local Stack Components
 
@@ -40,14 +42,14 @@ Local Mode is the default developer experience and a fully supported runtime tar
 | HTTP server | **FastAPI** (OpenAI-compatible API + MCP endpoints) | `api_server.py` | `http://localhost:8000` |
 | LLM inference | **Ollama** running `llama3.2:3b` | `src/tools/ollama_client.py` (`OllamaClient`) | `http://localhost:11434` |
 | Embeddings | **Ollama** running `nomic-embed-text:v1.5` (768-dim) | `src/tools/ollama_client.py` (`OllamaClient`) | `http://localhost:11434` |
-| Vector DB | **Milvus** standalone (Docker) | `src/tools/milvus_client.py` (`MilvusVectorDB`) | `localhost:19530` |
+| Vector DB | **OpenSearch** container (Docker) | `src/agents/local_opensearch_agent.py` (`LocalOpenSearchAgent`) | `localhost:9200` |
 | Agent / graph | **StrandsGraphRAGAgent** (3-node Strands graph) | `src/agents/strands_graph_agent.py` | in-process |
 | L1/L2/L3 cache | **In-memory Python dicts** (embedding, search, answer caches) | `strands_graph_agent.py` instance dicts | process-local |
-| L4 semantic cache | **Milvus `response_cache` collection** | `src/tools/response_cache.py` (`MilvusResponseCache`) | `localhost:19530` |
+| L4 semantic cache | **OpenSearch `rag-cache` index** | `_OpenSearchResponseCacheAdapter` in `src/agents/local_opensearch_agent.py` | `localhost:9200` |
 | Web search | **Tavily** (optional, via API key) | `src/tools/web_search` client | external HTTPS |
 | Frontend | **React chatbot** served via FastAPI static or local dev server | `chatbots/react-chatbot/` | `http://localhost:3000` |
 | Config | **Local `.env`** file | `.env` / `src/config/settings.py` | n/a |
-| Orchestration | **Docker Compose** (Milvus + etcd + MinIO + optional API/React) | `docker/docker-compose.yml` | n/a |
+| Orchestration | **Docker Compose** (OpenSearch, Redis, DynamoDB Local, optional API/React) | `docker/docker-compose.yml` | n/a |
 
 ### Local Request Flow
 
@@ -60,8 +62,8 @@ Browser (localhost:3000)
       → SecurityChecker (pattern match, in-process) → reject if malicious
       → RAGWorker:
           L1/L2/L3 check: in-memory dicts (embedding / search / answer)
-          L4 check: Milvus response_cache collection (cosine ≥ 0.92, entity validation)
-          KB search: Milvus milvus_rag_collection (OllamaClient embedding → Milvus k-NN HNSW)
+          L4 check: OpenSearch rag-cache index (cosine ≥ 0.92, entity validation)
+          KB search: OpenSearch rag-kb index (OllamaClient embedding → OpenSearch k-NN HNSW)
           generation: Ollama llama3.2:3b
           web fallback (optional): Tavily when KB relevance < 0.15
     → FastAPI returns OpenAI-compatible JSON (answer + sources + timing)
@@ -77,9 +79,9 @@ Local Mode implements the same conceptual 4-layer cache as the cloud, but with l
 | L1 | Hot answer cache | In-memory `answer_cache` dict | Process lifetime |
 | L2 | Query embedding cache | In-memory `embedding_cache` dict | Process lifetime (TTL via `EMBEDDING_CACHE_TTL`) |
 | L3 | Search result cache | In-memory `search_cache` dict | Process lifetime |
-| L4 | Semantic response cache | Milvus `response_cache` collection | Persistent across restarts |
+| L4 | Semantic response cache | OpenSearch `rag-cache` index | Persistent across restarts |
 
-L1–L3 are process-local and reset on restart (fast, zero-dependency). L4 persists in Milvus and is optionally pre-warmed on startup from `data/responses.json` when `ENABLE_CACHE_WARMUP=true`.
+L1–L3 are process-local and reset on restart (fast, zero-dependency). L4 persists in the OpenSearch `rag-cache` index and is optionally pre-warmed on startup from `data/responses.json` when `ENABLE_CACHE_WARMUP=true`.
 
 ### Local Configuration (`.env`)
 
@@ -94,14 +96,14 @@ OLLAMA_HOST=http://localhost:11434
 OLLAMA_MODEL=llama3.2:3b
 OLLAMA_EMBED_MODEL=nomic-embed-text:v1.5
 
-# Milvus (local vector DB via Docker)
-MILVUS_HOST=localhost
-MILVUS_PORT=19530
-MILVUS_DB_NAME=knowledge_base
-MILVUS_INDEX_TYPE=HNSW
-MILVUS_METRIC_TYPE=COSINE
-MILVUS_HNSW_M=30
-MILVUS_HNSW_EF_CONSTRUCTION=200
+# OpenSearch (local vector DB via Docker)
+LOCAL_VECTOR_BACKEND=opensearch
+OPENSEARCH_LOCAL_HOST=localhost
+OPENSEARCH_LOCAL_PORT=9200
+VECTORDB_INDEX_TYPE=HNSW
+VECTORDB_METRIC_TYPE=COSINE
+VECTORDB_HNSW_M=30
+VECTORDB_HNSW_EF_CONSTRUCTION=200
 
 # Embeddings / cache
 EMBEDDING_DIM=768
@@ -120,8 +122,8 @@ WEB_SEARCH_FALLBACK_THRESHOLD=0.15
 ### Running Local Mode
 
 ```bash
-# 1. Start Milvus (+ etcd + MinIO) via Docker
-cd docker && docker-compose up -d milvus
+# 1. Start OpenSearch via Docker
+cd docker && docker-compose up -d opensearch
 
 # 2. Ensure Ollama is running with the required models
 ollama serve
@@ -135,7 +137,7 @@ python api_server.py        # → http://localhost:8000
 cd chatbots/react-chatbot && npm start   # → http://localhost:3000
 ```
 
-`docker/docker-compose.yml` can also bring up the full stack (Milvus, the `rag-api` FastAPI container, and the `rag-react` chatbot) together. In that compose setup the React container reads `REACT_APP_API_HOST` / `REACT_APP_API_PORT` and the API container points at the `milvus` service hostname.
+`docker/docker-compose.yml` can also bring up the full stack (OpenSearch, the `rag-api` FastAPI container, and the `rag-react` chatbot) together. In that compose setup the React container reads `REACT_APP_API_HOST` / `REACT_APP_API_PORT` and the API container points at the `opensearch` service hostname.
 
 ---
 
@@ -148,7 +150,7 @@ The deployment mode is controlled by a single setting, `deployment_mode`, expose
 deployment_mode: Literal["local", "serverless"] = Field(
     default="local",
     validation_alias="DEPLOYMENT_MODE",
-    description='Deployment mode: "local" (Ollama + Milvus + FastAPI) or '
+    description='Deployment mode: "local" (Ollama + OpenSearch + FastAPI) or '
                 '"serverless" (Bedrock + OpenSearch + Lambda).',
 )
 ```
@@ -168,9 +170,9 @@ deployment_mode: Literal["local", "serverless"] = Field(
 | Entry-point | `api_server.py` (FastAPI, long-running) | `agentcore_handler.lambda_handler` (per-invocation) |
 | LLM inference | `OllamaClient` → `llama3.2:3b` | `BedrockClient` → `claude-3-haiku` |
 | Embeddings | `OllamaClient` → `nomic-embed-text:v1.5` (768-dim) | `BedrockClient` → `titan-embed-text-v1` (1536→768-dim PCA) |
-| Vector DB | `MilvusVectorDB` (`localhost:19530`) | `OpenSearchClient` (OpenSearch Serverless, VPC) |
+| Vector DB | `LocalOpenSearchAgent` retrieval (`localhost:9200`) | `OpenSearchClient` (OpenSearch Serverless, VPC) |
 | L2/L3 cache | In-memory dicts | `RedisCache` (ElastiCache) |
-| L4 semantic cache | Milvus `response_cache` collection | OpenSearch `rag-cache` index |
+| L4 semantic cache | OpenSearch `rag-cache` index (local container) | OpenSearch `rag-cache` index |
 | Session history | In-process / stateless per request | DynamoDB session table (TTL 24h) |
 | Frontend | FastAPI static or local dev server | S3 + CloudFront |
 | Auth | None (local trust) | Cognito JWT via API Gateway |
@@ -210,12 +212,12 @@ graph TB
 
     subgraph LocalCache["4-LAYER CACHE (local)"]
         MEM["In-memory dicts\nL1 answer\nL2 embedding (TTL 1h)\nL3 search"]
-        MILVUS_CACHE["Milvus response_cache\nL4 semantic cache\ncosine ≥ 0.92"]
+        OS_CACHE["OpenSearch rag-cache\nL4 semantic cache\ncosine ≥ 0.92"]
     end
 
     subgraph Backends["LOCAL BACKENDS"]
         OLLAMA["Ollama\nllama3.2:3b (LLM)\nnomic-embed-text:v1.5 (embed)\nlocalhost:11434"]
-        MILVUS["Milvus (Docker)\nmilvus_rag_collection\n768-dim k-NN HNSW\nlocalhost:19530"]
+        OS_KB["OpenSearch (Docker)\nrag-kb index\n768-dim k-NN HNSW\nlocalhost:9200"]
     end
 
     subgraph Ext["EXTERNAL (optional)"]
@@ -226,10 +228,10 @@ graph TB
     REACT -->|POST /v1/chat/completions| FASTAPI
     FASTAPI --> TC
     RW -->|L1/L2/L3 check| MEM
-    RW -->|L4 check| MILVUS_CACHE
+    RW -->|L4 check| OS_CACHE
     RW -->|embed + generate| OLLAMA
-    RW -->|vector search| MILVUS
-    MILVUS_CACHE -.->|backed by| MILVUS
+    RW -->|vector search| OS_KB
+    OS_CACHE -.->|backed by| OS_KB
     RW -->|web fallback| TAVILY_L
 ```
 
@@ -351,7 +353,7 @@ Browser → … → Lambda
   RAGWorker: relevance score < 0.15 → Tavily API search → return web-sourced answer
 ```
 
-The local request flow is documented in the Local Mode section above; it mirrors these flows using in-memory/Milvus caches and Ollama instead of Redis/OpenSearch/Bedrock.
+The local request flow is documented in the Local Mode section above; it mirrors these flows using in-memory caches, the OpenSearch rag-cache index, and Ollama instead of Redis/OpenSearch/Bedrock.
 
 ---
 
@@ -366,9 +368,9 @@ Every component has a **local equivalent** and a **cloud equivalent**. The graph
 | HTTP entry-point | `api_server.py` (FastAPI) | `agentcore_handler.py` (Lambda) | drives the Strands graph |
 | LLM inference | `OllamaClient` (`llama3.2:3b`) | `BedrockClient` (`claude-3-haiku`) | `generate(prompt, ...) -> str` |
 | Embeddings | `OllamaClient` (`nomic-embed-text:v1.5`, 768-dim) | `BedrockClient` (`titan-embed-text-v1`, 1536→768-dim) | `embed_text(text) -> list[float]` |
-| Vector store | `MilvusVectorDB` (`localhost:19530`) | `OpenSearchClient` (OpenSearch Serverless) | `knn_search`, `index_document` |
+| Vector store | OpenSearch local container (`localhost:9200`) | `OpenSearchClient` (OpenSearch Serverless) | `knn_search`, `index_document` |
 | L2/L3 cache | In-memory dicts | `RedisCache` (ElastiCache) | `get/set_embedding`, `get/set_search_results` |
-| L4 semantic cache | `MilvusResponseCache` (`response_cache` collection) | `OpenSearchClient` (`rag-cache` index) | `search_semantic_cache`, `store_semantic_cache` |
+| L4 semantic cache | OpenSearch `rag-cache` index (local container) | `OpenSearchClient` (`rag-cache` index) | `search_semantic_cache`, `store_semantic_cache` |
 | Session history | stateless / in-process | DynamoDB session table | conversation history fetch/persist |
 | Frontend hosting | FastAPI static / local dev server | S3 + CloudFront | serves React build |
 | Auth | none (local trust) | Cognito JWT | request authorization |
@@ -380,7 +382,7 @@ Every component has a **local equivalent** and a **cloud equivalent**. The graph
 
 #### 1a. FastAPI Server (`api_server.py`) — Local Mode
 
-Long-running OpenAI-compatible HTTP server. Initialises a single `StrandsGraphRAGAgent` on startup (with graceful degradation if Milvus is unavailable), exposes `/v1/chat/completions`, `/health`, `/health/detailed`, `/metrics`, and MCP endpoints. Serves the React build as static assets or coexists with the React dev server on port 3000. Streaming responses are supported via `StreamingResponse`.
+Long-running OpenAI-compatible HTTP server. Initialises a single `StrandsGraphRAGAgent` on startup (with graceful degradation if OpenSearch is unavailable), exposes `/v1/chat/completions`, `/health`, `/health/detailed`, `/metrics`, and MCP endpoints. Serves the React build as static assets or coexists with the React dev server on port 3000. Streaming responses are supported via `StreamingResponse`.
 
 #### 1b. Lambda Handler (`agentcore_handler.py`) — Serverless Mode
 
@@ -408,7 +410,7 @@ Entry-point for all chat requests. Replaces the placeholder stub with a real imp
 **Responsibilities:**
 - Parse and validate request body; return HTTP 400 for malformed input or invalid `top_k`.
 - Load conversation history from `DynamoDB_Session_Table` keyed on `session_id`.
-- Initialise `AgentCoreRuntime` and inject `BedrockClient`, `OpenSearchClient`, `RedisCache`, `TavilyClient`, `DynamoDBClient`.
+- Build the graph with `create_rag_graph` and inject `BedrockClient`, `OpenSearchClient`, `RedisCache`, `TavilyClient`, `DynamoDBClient`.
 - Invoke the Strands graph and collect `GraphExecutionResult`.
 - Persist Q/A pair to `DynamoDB_Session_Table` with `ttl = now + 86400`.
 - Emit structured JSON log and custom CloudWatch metrics.
@@ -436,13 +438,13 @@ class BedrockClient:
 
 Dimensionality reduction: Titan Embed v1 returns 1536-dim vectors; the OpenSearch KB index is configured for 768-dim to match the existing `nomic-embed-text:v1.5` dimension used by Local Mode. A deterministic PCA projection matrix (pre-computed offline, stored in S3) is applied at embedding time.
 
-**Rationale**: Keeping 768-dim preserves a single index schema shared conceptually with the local Milvus collection and reduces OpenSearch storage cost. An alternative is reconfiguring OpenSearch for 1536-dim — simpler but doubles storage and diverges from the local dimension. PCA preserves the most variance and is a one-time offline step.
+**Rationale**: Keeping 768-dim preserves a single index schema shared with the local `rag-kb` index and reduces OpenSearch storage cost. An alternative is reconfiguring OpenSearch for 1536-dim — simpler but doubles storage and diverges from the local dimension. PCA preserves the most variance and is a one-time offline step.
 
 ### 3. Vector Stores
 
-#### 3a. MilvusVectorDB (`src/tools/milvus_client.py`) — Local Mode
+#### 3a. Local OpenSearch (`src/agents/local_opensearch_agent.py`) — Local Mode
 
-Existing client, unchanged. Wraps `pymilvus.MilvusClient` against `localhost:19530`. Provides `create_collection` (HNSW `M=30`, `efConstruction=200`, COSINE), `search` (k-NN), `insert_embeddings`, and collection management. Backs both the KB collection (`milvus_rag_collection`) and the L4 `response_cache` collection.
+`LocalOpenSearchAgent` runs retrieval and generation against the local OpenSearch container on `localhost:9200`. It reads the `rag-kb` index for documents and the `rag-cache` index for the L4 semantic cache (through `_OpenSearchResponseCacheAdapter`).
 
 #### 3b. OpenSearchClient (`src/tools/opensearch_client.py`) — Serverless Mode (new)
 
@@ -467,16 +469,16 @@ class OpenSearchClient:
         """Upsert a cache entry into the semantic cache index."""
 ```
 
-Two OpenSearch indices (mirroring the two local Milvus collections):
-- `rag-kb` — knowledge base documents (768-dim k-NN HNSW, cosine) — local equivalent: `milvus_rag_collection`.
-- `rag-cache` — Layer 4 semantic cache (768-dim k-NN HNSW, cosine, no replication) — local equivalent: Milvus `response_cache` collection.
+Two OpenSearch indices (the same indices in both modes):
+- `rag-kb` — knowledge base documents (768-dim k-NN HNSW, cosine). Local Mode uses the same index name on the local container.
+- `rag-cache` — Layer 4 semantic cache (768-dim k-NN HNSW, cosine, no replication). Local Mode uses the same index name on the local container.
 
 ### 4. Caches
 
 #### 4a. Local Caches — Local Mode
 
 - **L1/L2/L3**: in-memory Python dicts on the `StrandsGraphRAGAgent` instance (`answer_cache`, `embedding_cache`, `search_cache`). Fast, zero-dependency, reset on restart. L2 honours `EMBEDDING_CACHE_TTL` (3600s).
-- **L4**: `MilvusResponseCache` (`src/tools/response_cache.py`) — persistent semantic cache in the Milvus `response_cache` collection, cosine distance threshold 0.92 with entity validation to prevent cross-product cache hallucinations.
+- **L4**: persistent semantic cache in the `rag-cache` index (local: `_OpenSearchResponseCacheAdapter` in `src/agents/local_opensearch_agent.py`; AWS (cloud): `OpenSearchClient`), cosine distance threshold 0.92 with entity validation to prevent cross-product cache hallucinations.
 
 #### 4b. RedisCache (`src/tools/redis_cache.py`) — Serverless Mode (new)
 
@@ -510,7 +512,7 @@ The three nodes in `strands_graph_agent.py` are the **shared heart of both modes
 |------|---------------------------------|---------------|--------------------|
 | `TopicChecker` | keyword scope matching (`_is_question_in_scope`) | none (pure) | none (pure) |
 | `SecurityChecker` | jailbreak/injection pattern matching (`_is_security_attack`) | none (pure) | none (pure) |
-| `RAGWorker` | retrieval + generation + 4-layer cache + web fallback | `OllamaClient` + `MilvusVectorDB` + in-memory/Milvus cache | `BedrockClient` + `OpenSearchClient` + `RedisCache`/OpenSearch cache |
+| `RAGWorker` | retrieval + generation + 4-layer cache + web fallback | `OllamaClient` + local OpenSearch (`rag-kb`, `rag-cache`) + in-memory cache | `BedrockClient` + `OpenSearchClient` + `RedisCache`/OpenSearch cache |
 
 `TopicChecker` and `SecurityChecker` are pure in-process functions with no backend dependency, so they behave identically in local and cloud — early exit for out-of-scope or malicious queries happens before any backend call in both modes.
 
@@ -523,7 +525,7 @@ def create_rag_graph(
     settings: Settings,
     # Local-mode backends
     ollama_client: OllamaClient | None = None,
-    milvus_client: MilvusVectorDB | None = None,
+    opensearch_local_client: OpenSearchClient | None = None,
     # Serverless-mode backends
     bedrock_client: BedrockClient | None = None,
     opensearch_client: OpenSearchClient | None = None,
@@ -542,10 +544,9 @@ def create_rag_graph(
         semantic_cache = vector_store            # rag-cache index
     else:  # "local"
         llm = ollama_client or OllamaClient(host=settings.ollama_host)
-        vector_store = milvus_client or MilvusVectorDB(host=settings.milvus_host,
-                                                       port=settings.milvus_port)
+        vector_store = opensearch_local_client or OpenSearchClient.for_local(...)
         cache = InMemoryCache(ttl=settings.embedding_cache_ttl)
-        semantic_cache = MilvusResponseCache(vector_store)   # response_cache collection
+        semantic_cache = ...   # rag-cache index
 
     # Nodes below are constructed identically; only `llm`, `vector_store`,
     # `cache`, and `semantic_cache` differ by mode.
@@ -556,13 +557,13 @@ Design intent:
 - **One graph definition, two backends.** The node logic never branches on mode; it calls the injected clients through their shared interfaces.
 - **Mode is read once** at construction and never re-checked per request.
 - **Local development keeps working with zero code changes** — the default `deployment_mode = "local"` path reproduces the current `StrandsGraphRAGAgent` behaviour exactly.
-- **Testability**: both backend sets can be injected as mocks, so routing/property tests run without Ollama, Milvus, or AWS.
+- **Testability**: both backend sets can be injected as mocks, so routing/property tests run without Ollama, OpenSearch, or AWS.
 
 ### 6. Indexing Pipeline
 
 #### 6a. Local indexing — Local Mode
 
-Local document loading uses the existing `document_loaders/` scripts: chunk documents (≤ 400 tokens), embed with `OllamaClient`, and insert into the Milvus `milvus_rag_collection` via `MilvusVectorDB.insert_embeddings`. Run manually/on demand; no event trigger.
+Local document loading uses the existing `document_loaders/` scripts: chunk documents (≤ 400 tokens), embed with `OllamaClient`, and insert into the OpenSearch `rag-kb` index (`scripts/ingest_local_opensearch.py`). Run manually/on demand; no event trigger.
 
 #### 6b. Indexing Pipeline Lambda (`src/indexing/indexing_handler.py`) — Serverless Mode (new)
 
@@ -660,7 +661,7 @@ Key resource types used across the configuration: `aws_lambda_function`, `aws_ap
 
 Deployment workflow: `terraform init` (configures the S3 backend) → `terraform plan -var-file=environments/<env>.tfvars` (reviewed) → `terraform apply -var-file=environments/<env>.tfvars`. No manual AWS Console intervention is required (Requirement 11.3).
 
-Local Mode has no IaC; it is provisioned by `docker/docker-compose.yml` (Milvus + etcd + MinIO + optional API/React containers).
+Local Mode has no IaC; it is provisioned by `docker/docker-compose.yml` (OpenSearch, Redis, DynamoDB Local, and optional API/React containers).
 
 ---
 
@@ -701,7 +702,7 @@ Sort key: `etag` (String)
 
 Used for skip-deduplication in the indexing pipeline.
 
-### Vector Document Schema (local Milvus `milvus_rag_collection` / cloud OpenSearch `rag-kb`)
+### Vector Document Schema (local and cloud OpenSearch `rag-kb`)
 
 ```json
 {
@@ -717,9 +718,9 @@ Used for skip-deduplication in the indexing pipeline.
 }
 ```
 
-Both backends use 768-dim vectors, cosine similarity, and HNSW with `m=30`, `ef_construction=200`. Local Milvus stores the vector in a `vector` field with an `int` primary `id` and a JSON `metadata` field; OpenSearch stores `embedding` as a `knn_vector` field type with method `hnsw`.
+Both backends use 768-dim vectors, cosine similarity, and HNSW with `m=30`, `ef_construction=200`. OpenSearch stores `embedding` as a `knn_vector` field type with method `hnsw`.
 
-### Semantic Cache Schema (local Milvus `response_cache` / cloud OpenSearch `rag-cache`)
+### Semantic Cache Schema (local and cloud OpenSearch `rag-cache`)
 
 ```json
 {
@@ -731,7 +732,7 @@ Both backends use 768-dim vectors, cosine similarity, and HNSW with `m=30`, `ef_
 }
 ```
 
-In Local Mode this is the Milvus `response_cache` collection accessed via `MilvusResponseCache`; in Serverless Mode it is the OpenSearch `rag-cache` index. Both apply a 0.92 cosine threshold and entity validation.
+In both modes this is the OpenSearch `rag-cache` index (a local container in Local Mode). Both apply a 0.92 cosine threshold and entity validation.
 
 ### Redis Key Schema (Serverless Mode L2/L3)
 
@@ -891,7 +892,7 @@ Local Mode exposes equivalent counters through the FastAPI `/metrics` endpoint (
 
 ### Property 13: Cache layer unavailability causes graceful degradation
 
-*For any* query processed when Redis is unavailable, the RAG pipeline SHALL complete successfully (return a non-empty answer) and SHALL emit the `cache/redis_unavailable` CloudWatch metric. *For any* query processed when the OpenSearch semantic cache index is unreachable, the RAG pipeline SHALL proceed to KB vector search and emit the `cache/opensearch_unavailable` metric. In both cases the pipeline SHALL NOT propagate a 500 error to the caller. (The analogous local-mode guarantee is that a Milvus-unavailable startup degrades to validation-only without crashing.)
+*For any* query processed when Redis is unavailable, the RAG pipeline SHALL complete successfully (return a non-empty answer) and SHALL emit the `cache/redis_unavailable` CloudWatch metric. *For any* query processed when the OpenSearch semantic cache index is unreachable, the RAG pipeline SHALL proceed to KB vector search and emit the `cache/opensearch_unavailable` metric. In both cases the pipeline SHALL NOT propagate a 500 error to the caller. (The analogous local-mode guarantee is that an OpenSearch-unavailable startup degrades to validation-only without crashing.)
 
 **Validates: Requirements 3.6, 3.7**
 
@@ -1051,7 +1052,7 @@ Local Mode exposes equivalent counters through the FastAPI `/metrics` endpoint (
 
 ### Property 33: Deployment mode selects backends deterministically
 
-*For any* `Settings` object, `create_rag_graph` SHALL inject `BedrockClient` + `OpenSearchClient` + `RedisCache` when `deployment_mode == "serverless"`, and SHALL inject `OllamaClient` + `MilvusVectorDB` + in-memory/Milvus caches when `deployment_mode == "local"`. The selection SHALL depend only on `deployment_mode` and SHALL be stable across repeated construction with the same settings.
+*For any* `Settings` object, `create_rag_graph` SHALL inject `BedrockClient` + `OpenSearchClient` + `RedisCache` when `deployment_mode == "serverless"`, and SHALL inject `OllamaClient` + local OpenSearch (`rag-kb`, `rag-cache`) + in-memory caches when `deployment_mode == "local"`. The selection SHALL depend only on `deployment_mode` and SHALL be stable across repeated construction with the same settings.
 
 **Validates: Requirements 1.2, 5.1**
 
@@ -1083,7 +1084,7 @@ Local Mode exposes equivalent counters through the FastAPI `/metrics` endpoint (
 
 | Error Condition | Action | Response |
 |----------------|--------|----------|
-| Milvus unavailable at startup | Log warning, start in DEGRADED MODE (validation only) | Server runs; KB search returns unavailable |
+| Local OpenSearch unavailable at startup | Log warning, start in DEGRADED MODE (validation only) | Server runs; KB search returns unavailable |
 | Ollama unreachable | Log error, raise `RuntimeError` with remediation hint | 503 on dependent endpoints |
 | Invalid/short user input | Sanitise + validate (`validate_user_input`) | HTTP 400 with reason |
 | Suspicious input (XSS/injection patterns) | Reject in `validate_user_input` | HTTP 400 |
@@ -1164,8 +1165,8 @@ Properties to implement as property-based tests:
 - BedrockClient uses `amazon.titan-embed-text-v1` for embeddings (Requirement 5.2)
 - Session table query uses `ScanIndexForward=True, Limit=20` (Requirement 1.3)
 - Local Mode: `OllamaClient` uses `llama3.2:3b` for generation and `nomic-embed-text:v1.5` for embeddings
-- Local Mode: `create_rag_graph` with default settings produces an Ollama + Milvus-backed graph
-- Local Mode: FastAPI starts in DEGRADED MODE when Milvus is unreachable (validation nodes still work)
+- Local Mode: `create_rag_graph` with default settings produces an Ollama + OpenSearch-backed graph
+- Local Mode: FastAPI starts in DEGRADED MODE when local OpenSearch is unreachable (validation nodes still work)
 
 ### Integration Tests
 
@@ -1180,8 +1181,8 @@ Serverless Mode (run against a deployed `dev` stage or AWS mocks / LocalStack):
 
 Local Mode (run against the Docker Compose stack):
 
-- `docker-compose up milvus` + Ollama → `POST /v1/chat/completions` returns an answer with sources
-- Milvus `response_cache` collection warm-up loads Q&A pairs when `ENABLE_CACHE_WARMUP=true`
+- `docker-compose up opensearch` + Ollama → `POST /v1/chat/completions` returns an answer with sources
+- OpenSearch `rag-cache` warm-up loads Q&A pairs when `ENABLE_CACHE_WARMUP=true`
 - React dev server (`localhost:3000`) reaches FastAPI (`localhost:8000`) end-to-end
 
 ### Smoke / Infrastructure Tests (Serverless Mode)

@@ -18,7 +18,7 @@ fileMatchPattern: '*.py'
 
 ## Error Handling & Logging
 
-- Use typed exceptions from `src/config/settings.py` or custom exception classes.
+- Use typed exceptions: define custom exception classes next to the code that raises them (existing examples: `CircuitBreakerOpen` in `src/agents/circuit_breaker.py`, `OutputGuardrailBlocked` in `src/agents/bedrock_guardrails.py`). `src/config/settings.py` raises `ValueError` for invalid config.
 - Log with context (error type, source, recovery action). Never log secrets, API keys, or embeddings.
 - Log levels: DEBUG (dev), INFO (state changes), WARNING (issues), ERROR (failures).
 

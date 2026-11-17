@@ -1,20 +1,21 @@
 # AWS Strands Agents RAG
 
-A dual-mode RAG system that currently supports both local development and AWS serverless deployment.
+A RAG system with a local mode, a serverless-local mode that runs the AWS code path against local containers and real Bedrock calls without deploying to AWS, and an AWS (cloud) deployment defined in Terraform that is not applied yet.
 
 - Local: FastAPI + Ollama + a local OpenSearch container
-- Serverless AWS: Lambda + AgentCore + Bedrock + OpenSearch Serverless
+- Knowledge base: the Milvus product documentation (`document_loaders/milvus_docs/en`). Milvus the database is not part of this system.
+- AWS (cloud): API Gateway + Lambda + Bedrock + OpenSearch Serverless + ElastiCache + DynamoDB
 
 ## Start here
 
 - [docs/HOW_TO.md](docs/HOW_TO.md) — practical setup and usage guide
-- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — setup steps for both modes
-- [docs/SERVERLESS_LOCAL.md](docs/SERVERLESS_LOCAL.md) — run serverless mode locally (real Bedrock + local OpenSearch/Redis), CLI and GUI
+- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — setup steps for each mode
+- [docs/SERVERLESS_LOCAL.md](docs/SERVERLESS_LOCAL.md) — run serverless-local (real Bedrock + local containers) (real Bedrock + local OpenSearch/Redis), CLI and GUI
 - [docs/AWS_DEPLOYMENT_GAPS.md](docs/AWS_DEPLOYMENT_GAPS.md) — what stands between local serverless and a real AWS deploy
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — runtime architecture and routing
 - [docs/API_SERVER.md](docs/API_SERVER.md) — API contract and endpoints
 - [docs/ANTI_HALLUCINATION.md](docs/ANTI_HALLUCINATION.md) — anti-hallucination design, thresholds, and observability
-- [docs/ROADMAP.md](docs/ROADMAP.md) — follow-up work for Guardrails, PII handling, token-aware chunking, and the eval loop
+- [docs/ROADMAP.md](docs/ROADMAP.md) — follow-up work for Guardrails, PII handling, chunking, the eval loop, scope and context handling, and Strands options
 - [docs/EVAL_LOCAL.md](docs/EVAL_LOCAL.md) — local MLflow evaluation harness
 - [docs/CHATBOT_GUI_FEATURES.md](docs/CHATBOT_GUI_FEATURES.md) — frontend feature reference
 - [docs/INDEX.md](docs/INDEX.md) — active doc index
@@ -34,7 +35,7 @@ Start only the OpenSearch service. The compose file's `rag-api` service also
 publishes port 8000, which conflicts with `api_server.py`. See
 [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the full setup.
 
-### Serverless mode
+### AWS (cloud) or serverless-local
 
 ```bash
 export DEPLOYMENT_MODE=serverless
@@ -67,7 +68,8 @@ User query
 | Mode | Use case | Active stack |
 |------|----------|--------------|
 | Local | development and debugging | FastAPI, Ollama, local OpenSearch |
-| Serverless AWS | production deployment | Lambda, AgentCore, Bedrock, OpenSearch |
+| Serverless-local | test the AWS code path without deploying | Lambda handler code, local OpenSearch/Redis/DynamoDB, real Bedrock |
+| AWS (cloud) | production deployment | API Gateway, Lambda, Bedrock, OpenSearch Serverless, ElastiCache, DynamoDB |
 
 The source of truth for mode selection is `DEPLOYMENT_MODE` in `.env` and `src/config/settings.py`.
 

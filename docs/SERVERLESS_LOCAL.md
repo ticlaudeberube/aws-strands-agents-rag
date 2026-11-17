@@ -1,4 +1,4 @@
-# Running Serverless Mode locally
+# Running serverless-local
 
 This guide runs the **serverless** deployment mode (the Lambda code path:
 Bedrock + OpenSearch + Redis) on a developer machine, **without deploying
@@ -6,7 +6,7 @@ anything to AWS**. It is the closest you can get to the cloud instance locally.
 
 What runs where:
 
-| Component | Serverless (cloud) | This local setup |
+| Component | AWS (cloud) | This local setup |
 |-----------|--------------------|------------------|
 | LLM + embeddings | Amazon Bedrock | **Real Bedrock** (there is no local Bedrock) |
 | Vector store + L4 cache | OpenSearch Serverless (`rag-kb` / `rag-cache`) | Local **OpenSearch** container |

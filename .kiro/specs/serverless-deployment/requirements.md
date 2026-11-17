@@ -1,14 +1,16 @@
 # Requirements Document
 
+> Status note (current architecture): Local Mode runs on the local OpenSearch container. The AWS (cloud) stack is Terraform-defined under `infrastructure/terraform/` and is not applied yet. The Lambda handler runs the Strands graph directly. No AgentCore runtime is deployed; `agentcore_handler.py` is only the handler module name. Requirement text that mentions AgentCore is kept as the original requirement record.
+
 ## Introduction
 
-This feature covers the serverless AWS deployment of the existing Strands Agents RAG application. The local stack (Ollama + Milvus + FastAPI + React chatbot) must be ported to a fully managed, cost-efficient serverless architecture on AWS using: Lambda + AgentCore + Bedrock + OpenSearch Serverless + API Gateway + DynamoDB + ElastiCache Redis + Cognito + CloudFront + S3. The existing `agentcore_handler.py` Lambda entrypoint is the execution target. All existing capabilities — 4-layer caching, Tavily web search fallback, three-tier answer routing, and the React chatbot frontend — must be preserved and adapted for the stateless, distributed cloud environment.
+This feature covers the serverless AWS deployment of the existing Strands Agents RAG application. The local stack (Ollama + local OpenSearch + FastAPI + React chatbot) must be ported to a fully managed, cost-efficient serverless architecture on AWS using: Lambda + Bedrock + OpenSearch Serverless + API Gateway + DynamoDB + ElastiCache Redis + Cognito + CloudFront + S3. The existing `agentcore_handler.py` Lambda entrypoint is the execution target. All existing capabilities — 4-layer caching, Tavily web search fallback, three-tier answer routing, and the React chatbot frontend — must be preserved and adapted for the stateless, distributed cloud environment.
 
 ---
 
 ## Glossary
 
-- **AgentCore**: AWS AgentCore runtime that orchestrates the Strands agent execution, tool invocation, and state management inside Lambda.
+- **AgentCore**: Original term for an AWS AgentCore runtime. Not deployed; the Lambda handler runs the Strands graph directly..
 - **Bedrock**: AWS Bedrock managed LLM service replacing local Ollama (model: Claude 3 Haiku for fast inference, Claude 3 Sonnet for generation).
 - **CloudFront_Distribution**: AWS CloudFront CDN that serves the React frontend assets from S3.
 - **Cognito_User_Pool**: Amazon Cognito service managing user authentication and JWT token issuance.
@@ -17,7 +19,7 @@ This feature covers the serverless AWS deployment of the existing Strands Agents
 - **ElastiCache_Redis**: AWS ElastiCache Redis cluster providing the distributed embedding cache (Layer 2) and search result cache (Layer 3).
 - **IaC**: Infrastructure as Code — Terraform configuration (HCL) defining all cloud resources declaratively.
 - **Lambda_Handler**: The `src/agents/agentcore_handler.py` AWS Lambda function entrypoint that processes chat requests.
-- **OpenSearch_Collection**: Amazon OpenSearch Serverless vector collection replacing local Milvus, storing document embeddings and the semantic response cache (Layer 4).
+- **OpenSearch_Collection**: Amazon OpenSearch Serverless vector collection matching the local OpenSearch schema, storing document embeddings and the semantic response cache (Layer 4).
 - **RAG_Pipeline**: The three-tier answer routing pipeline (Cache → KB → Web Search) adapted for stateless Lambda execution.
 - **React_Frontend**: The existing React chatbot UI deployed to S3 + CloudFront instead of local FastAPI static serving.
 - **Redis_Cache**: ElastiCache Redis cluster backing Layer 2 (embedding cache) and Layer 3 (search result cache) of the distributed cache strategy.
@@ -85,7 +87,7 @@ This feature covers the serverless AWS deployment of the existing Strands Agents
 
 ### Requirement 4: Vector Search via OpenSearch Serverless
 
-**User Story:** As a data engineer, I want the Milvus vector search replaced with Amazon OpenSearch Serverless, so that vector retrieval is fully managed and scales automatically without infrastructure management.
+**User Story:** As a data engineer, I want vector search backed by Amazon OpenSearch Serverless, so that vector retrieval is fully managed and scales automatically without infrastructure management.
 
 #### Acceptance Criteria
 
@@ -94,7 +96,7 @@ This feature covers the serverless AWS deployment of the existing Strands Agents
 3. THE OpenSearch_Collection SHALL support separate indexes for the knowledge base documents and the semantic response cache (Layer 4).
 4. WHEN `top_k` is specified in the request and the value is between 1 and 50 inclusive, THE RAGWorker SHALL use the provided value for the vector search. IF `top_k` exceeds 50 or is less than 1, THEN THE Lambda_Handler SHALL reject the request with HTTP 400 and an error body containing `error_code: "INVALID_TOP_K"` before invoking the RAGWorker.
 5. THE OpenSearch_Collection SHALL be configured within the VPC and accessible only to Lambda via VPC endpoint, with no public internet access.
-6. WHERE HNSW_INDEX_TYPE is configured, THE OpenSearch_Collection SHALL apply the HNSW algorithm with `m=30` and `ef_construction=200` to match the existing Milvus HNSW configuration.
+6. WHERE HNSW_INDEX_TYPE is configured, THE OpenSearch_Collection SHALL apply the HNSW algorithm with `m=30` and `ef_construction=200` to match the HNSW configuration used in local mode (`VECTORDB_HNSW_M=30`, `VECTORDB_HNSW_EF_CONSTRUCTION=200`).
 
 ---
 

@@ -1,77 +1,57 @@
-<!-- BEGIN AWS Agent Toolkit rules -->
-# AWS Guidance for the new AWS experience
+---
+inclusion: always
+---
+# AWS Project Rules
 
-This user has signed up for the new AWS experience. This experience lets you sign into AWS using a social provider and requires the following additional context.
+Rules for every AWS resource, IAM policy, and deployment change in this project. The Terraform layout and naming conventions are in `terraform.md`. Deployment steps are in `docs/DEPLOYMENT.md`.
 
-Where this guidance conflicts with the project's own instructions, the project's instructions take precedence.
+## Region and Environments
 
-## Context
+- Deploy all regional resources to `us-east-1`. That is the default in `infrastructure/terraform/variables.tf` and the value in every `.tfvars` file. Confirmed for this account.
+- Stages are `dev`, `staging`, and `prod` only. Put sizing differences in `environments/*.tfvars`, not in module code.
+- Each stage has its own Terraform state. Pass the stage key at `init`: `-backend-config="key=serverless-deployment/<stage>/terraform.tfstate"`. Never apply a stage with another stage's key.
 
-### Terminology:
+## Encryption and Data Protection
 
-- Say "project" instead of "account" — a project contains an AWS account and settings for sharing with other collaborators
-- Say "team member" instead of "IAM user" — users are invited by email, not created or federated in IAM
-- Say "AWS Settings" when referring to management tasks at [settings.aws.com](https://settings.aws.com/) (project management, billing, team members, spend limits). Users view their actual AWS resources in the AWS Management Console.
-- Say "selected Region" when referring to the user's Region — not "home Region"
-- The user has a managed IAM experience. This includes a managed service control policies (SCP) and resource control policies (RCP) that govern the use of AWS. They will still need to use IAM to create policies to let services work with each other. If there are questions about the SCPs or RCPs, go to the documentation at https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html
+- S3 buckets: SSE on, public access blocked (`block_public_acls`, `restrict_public_buckets`), and versioning on.
+- DynamoDB tables: point-in-time recovery on. Do not remove it to save cost.
+- ElastiCache: TLS in transit and at-rest encryption on.
+- OpenSearch Serverless: create the encryption security policy before the collection.
+- Terraform state: S3 with encryption, DynamoDB locking, and the `.terraform.lock.hcl` file committed.
 
-### Constraints:
+## IAM
 
-- All projects share a single AWS Region determined by the user's contact address. Resources cannot be created in other Regions
-- When developing:
-  - MUST create all Regional resources in the project's assigned Region
-  - You CAN create AWS WAF and Cloudwatch Logs resources in us-east-1 when there are global resources (like a global WAF instance) that require a connection to dependencies in us-east-1. You should not use these for any other reason, because resources in the selected Region will provide lower cost (due to no cross-Region traffic), increased availability (due to no cross-Region traffic), and easier manageability (due to not needing to look in another Region). When you need to do an inventory of resources, you need to look in both the selected Region and us-east-1 for Cloudwatch Logs or WAF resources.
-  - MUST NOT attempt to create Lambda, API Gateway, or other Regional resources in any other Region
-  - MUST direct users to confirm their Region in AWS Settings > View all projects > Overview > Additional Info > Region. If the user cannot confirm their Region, check in ~/.aws/config
-  - MUST NOT use Lambda@Edge — excluded from both Lambda and CloudFront
-  - MUST NOT use CloudFormation StackSets — no multi-account or multi-Region deployments
-  - MUST NOT attempt cross-Region actions — no cross-Region replication for DynamoDB/S3/RDS, no multi-Region KMS keys
-  - MUST NOT use Route 53 cross-Region routing — geolocation, latency-based, and failover routing policies are not available
-  - CloudFront is a global service and its actions ARE allowed in `us-east-1`. A user can create a CloudFront distribution pointing to their project-region Lambda function URL or API Gateway. However, Lambda and API Gateway themselves MUST NOT be created in `us-east-1` — they must be in the project Region.
-  - Reduced availability in `eu-north-1` specifically: Amazon Rekognition, Amazon Textract, Amazon Personalize, AWS App Runner are not available in that Region.
-- IAM permissions for human access are managed by AWS. Don't assign roles to team members unless absolutely necessary
-- The user may have a spend limit if they are on the paid plan. The limit that pauses their project if it's exceeded. If resources suddenly become inaccessible, ask if they have a spend limit configured. Only project owners can modify a spend limit.
-- When developing:
-  - MUST ask about spend limit status if the user reports sudden "Access Denied" errors on operations that previously worked
-  - MUST direct users to check spend status in AWS Settings > Billing
-  - MUST check if a user has upgraded their account to the paid plan
-  - MUST ask the user if they want to clean up the successfully created resources or keep them to reduce cost
-- The user sets up billing, creates spend limits, and retrieves and pays invoices in AWS Settings. The user creates budgets and optimizes their costs in the AWS Billing and Cost Management console
-- Not all AWS services are available. If a service isn't working, do the following:
-  1. Run the command `aws freetier get-account-plan-state`
-  2. If accountPlanType": "FREE", check the [Free Tier supported services list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html#supported-services-free-tier) next,
-  3. If accountPlanType": "PAID", check the [Paid Tier supported services list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html#supported-services-paid-plan).
-  4. If neither list shows the service, check the [Not supported for this experience list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html#unsupported-services). The user will need to activate advanced features to access this service.
-- Users can activate advanced AWS services and capabilities for their account.
-- Before starting a task, check whether a relevant AWS skill is available. Load the skill with retrieve_skill and prefer its guidance over general knowledge.
+- Name explicit actions in every policy. Do not use `*` in actions.
+- Scope resource ARNs to the specific table, collection, bucket, or function.
+- `Resource: "*"` is allowed only with a comment that explains why the API cannot be scoped. Current example: `elasticache:Connect` in `infrastructure/terraform/modules/compute/main.tf`.
+- Service roles and policies come from Terraform. Do not create IAM resources by hand in the console.
 
-### Help level
+## Access and Edge
 
-- help_level: **MEDIUM** (saved default — user did not explicitly choose; change on request).
-- help_level (required): LOW, MEDIUM, or HIGH. While a user is building, you MUST ask the user: "How much guidance would you like from me? Low (I only flag security risks), medium (I ask a couple of clarifying questions if something seems off), or high (I explain what I'm doing, suggest alternatives, and flag best practices)."
+- The HTTP API stage has a WAF web ACL associated (`modules/api/main.tf`). Keep it attached in every stage.
+- API routes use the Cognito JWT authorizer. Do not add a public route without a documented reason and an entry in `docs/API_SERVER.md`.
+- Serve the frontend through CloudFront with origin access control. Do not expose the S3 bucket URL.
+- Data-store security groups accept ingress only from the Lambda security group (`modules/networking/main.tf`). Do not add a CIDR ingress rule to a data store.
+- The Lambda security group allows outbound `0.0.0.0/0` so functions can reach AWS APIs. Do not widen inbound rules on it.
 
-You CAN update this rule file to save a user's help_level.
+## Observability
 
-Constraints for each level:
+- Lambda functions run with X-Ray tracing mode `Active`.
+- Every CloudWatch log group sets `retention_in_days` from `log_retention_in_days`. Do not create a log group with no retention.
+- Alarms belong in `modules/observability`. Add alarms for new Lambda functions and API routes that handle user traffic.
 
-**LOW:**
+## AI Safety
 
-- MUST follow all constraints in this context file
-- MUST execute the user’s request without modification
-- MUST NOT ask clarifying questions unless the action would create a security vulnerability
-- MUST NOT suggest alternatives or improvements
+- Apply the Bedrock guardrail (`aws_bedrock_guardrail`) to every model call that serves user input.
+- Model IDs come from the `.tfvars` files. Do not hardcode a model ID in code or in a module.
 
-**MEDIUM:**
+## Secrets
 
-- MUST execute the user's request
-- MAY ask up to two clarifying questions per task if the request has an ambiguity or a potential issue
-- MUST NOT repeat a question or suggestion the user has already dismissed
-- MUST NOT explain trade-offs or alternatives unless the user asks
+- Store credentials in Secrets Manager. Reference them by ARN or name. Do not put secret values in `.tf`, `.tfvars`, or `.env` files committed to git.
+- Keep `TFE_TOKEN` and AWS credentials in the environment only. Never write them to `mcp.json` or a steering file.
 
-**HIGH:**
+## Change Control
 
-- MUST explain what each step does and why before executing it
-- MUST suggest alternatives when a better approach exists
-- MUST flag best practices and explain trade-offs
-- MUST still execute the user's choice if they disagree with a suggestion
-<!-- END AWS Agent Toolkit rules -->
+- Run `terraform fmt`, `terraform validate`, and `terraform plan -var-file=environments/<stage>.tfvars` before any apply.
+- Get explicit user approval before any `terraform apply` or `terraform destroy`, and name the stage in the request.
+- Do not delete or rename resources with stateful data (S3 buckets, DynamoDB tables, OpenSearch collections) without a backup plan.

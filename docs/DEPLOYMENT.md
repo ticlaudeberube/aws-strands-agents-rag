@@ -2,7 +2,7 @@
 
 Status: **infrastructure code complete, validated, and planned for `dev`; NOT yet applied.**
 
-This guide is the pick-up point for deploying the serverless (AWS) mode of the
+This guide is the pick-up point for deploying the AWS (cloud) mode of the
 Strands Agents RAG application. The Terraform passes `terraform validate` and
 `terraform fmt`. The remote-state backend (S3 bucket `strands-rag-tfstate` and
 DynamoDB lock table `strands-rag-tflock`, us-east-1) exists. `terraform plan`
@@ -17,7 +17,7 @@ Read this top-to-bottom before your first deploy. The ordering matters.
 ## 0. TL;DR — what's done, what's left
 
 Done:
-- Application code for both modes (local Ollama/vector DB/FastAPI + serverless
+- Application code for both modes (local Ollama/OpenSearch/FastAPI + serverless
   Bedrock/OpenSearch/Lambda), selected by `DEPLOYMENT_MODE`.
 - Full Terraform stack under `infrastructure/terraform/` (seven modules:
   networking, data, guardrails, compute, api, frontend, observability).
@@ -47,7 +47,7 @@ so two applies can't run at once. This project configures that in
 terraform {
   backend "s3" {
     bucket         = "strands-rag-tfstate"          # S3 bucket holding the state file
-    key            = "serverless-deployment/terraform.tfstate"
+    # key is set per stage at init (see step 5)
     region         = "us-east-1"
     dynamodb_table = "strands-rag-tflock"           # DynamoDB table for state locking
     encrypt        = true
@@ -140,58 +140,49 @@ The names above MUST match `backend.tf`. If you change them, change both.
 
 ## 4. Package the Lambda deployment artifact
 
-The `compute` module currently builds a tiny placeholder zip so `validate`/`plan`
-work without a real artifact. For a real deploy, build the actual package and
-point Terraform at it via the module variables
-(`lambda_package_path`, `lambda_source_code_hash`).
-
-Rough shape (adjust to your packaging tooling):
+The `compute` module validates against a placeholder zip. A real deploy needs the
+package from the build script:
 
 ```bash
-# From the repo root. Produces a zip containing src/ + installed deps.
-mkdir -p build/lambda
-pip install -r infrastructure/lambda/requirements-lambda.txt -t build/lambda   # or use infrastructure/lambda/build_lambda_package.sh
-cp -r src build/lambda/
-( cd build/lambda && zip -r ../lambda.zip . )
+infrastructure/lambda/build_lambda_package.sh
+# Writes infrastructure/lambda/dist/lambda.zip and lambda.zip.sha256
 ```
 
-Then pass the path/hash through root variables (wire these into the `compute`
-module inputs if you deploy from CI):
-
-```hcl
-# example extra vars at apply time
-lambda_package_path     = "build/lambda.zip"
-lambda_source_code_hash = filebase64sha256("build/lambda.zip")
-```
+The script bundles `src/` and the serverless runtime dependencies listed in
+`infrastructure/lambda/requirements-lambda.txt`. It pulls `manylinux2014_aarch64`
+wheels because the functions run on arm64 (Graviton2). Local-mode-only libraries
+(ollama, fastapi, uvicorn) are excluded. The package includes
+`strands-agents[otel]` and `aws-opentelemetry-distro` for tracing.
 
 Both Lambda functions (chat `agentcore_handler.lambda_handler` and indexing
-`indexing_handler.lambda_handler`) ship from the same package.
-
-> Serverless-only Python deps that must be in the package:
-> `boto3` (usually present in the Lambda runtime), `opensearch-py`, `redis`,
-> `msgpack`, `numpy`. These are lazily imported so local mode never needs them,
-> but the Lambda package does.
+`indexing_handler.lambda_handler`) ship from the same package. The `build-lambda`
+job in `.github/workflows/ci.yml` runs the same script and uploads the
+`lambda-package` artifact.
 
 ---
 
 ## 5. Deploy the infrastructure
 
+Each stage keeps its own state object. Pass the stage's key at `init`:
+
 ```bash
-cd infrastructure/terraform
-
-# First real init — connects to the S3 backend created in step 3.
-terraform init
-
+REPO=$(git rev-parse --show-toplevel)
+cd "$REPO/infrastructure/terraform"
+PKG_ARGS=(
+  -var "lambda_package_path=$REPO/infrastructure/lambda/dist/lambda.zip"
+  -var "lambda_source_code_hash=$(cat $REPO/infrastructure/lambda/dist/lambda.zip.sha256)"
+)
+# First real init. Connects to the S3 backend created in step 3.
+terraform init -backend-config="key=serverless-deployment/dev/terraform.tfstate"
 # Review the plan for your environment.
-terraform plan -var-file=environments/dev.tfvars
-
+terraform plan -var-file=environments/dev.tfvars "${PKG_ARGS[@]}"
 # Apply.
-terraform apply -var-file=environments/dev.tfvars
+terraform apply -var-file=environments/dev.tfvars "${PKG_ARGS[@]}"
 ```
 
-Repeat with `environments/staging.tfvars` / `environments/prod.tfvars` for other
-stages. (If you use one state bucket for all stages, give each stage a distinct
-backend `key` or use Terraform workspaces so their states don't collide.)
+For `staging` or `prod`, use the matching `environments/*.tfvars` file and the
+matching key (`serverless-deployment/staging/...` or `serverless-deployment/prod/...`).
+When you switch stages in the same checkout, add `-reconfigure` to `init`.
 
 Useful outputs after apply:
 - `api_endpoint` — API Gateway base URL (POST /chat, GET /health)
@@ -200,6 +191,14 @@ Useful outputs after apply:
 - `cognito_domain` — Cognito managed-login domain for the React build
 - `documents_bucket_id` — S3 bucket for KB documents + frontend assets
 - `opensearch_collection_endpoint` — for app config / index creation
+
+### Before a production deployment
+
+Run the `aws-well-architected-review` skill once against this stack before the
+first `prod` apply. It checks the Terraform and application code against the
+AWS Well-Architected Framework and reports prioritized findings. Do not run it
+on every change; a single pre-production pass is enough unless the architecture
+changes materially.
 
 ---
 

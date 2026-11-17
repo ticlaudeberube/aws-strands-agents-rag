@@ -1,6 +1,6 @@
 # Project Context
 
-AWS Strands Agents RAG system. Uses OpenSearch for vector storage (local container in local mode, OpenSearch Serverless in AWS mode) and implements a Retrieval Augmented Generation pipeline with real `strands.Agent` instances.
+AWS Strands Agents RAG system. Uses OpenSearch for vector storage (local container in local mode, OpenSearch Serverless in AWS (cloud) mode) and implements a Retrieval Augmented Generation pipeline with real `strands.Agent` instances.
 
 ## Code Structure
 

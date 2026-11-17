@@ -251,14 +251,14 @@ against request volume and alarm on spikes as an early KB/retrieval-degradation
 signal. Local Mode applies the same caveats and logs them, but has no CloudWatch
 emitter (expected for local dev).
 
-### OpenTelemetry traces (AgentCore / ADOT)
+### OpenTelemetry traces (ADOT)
 
 The custom metrics above tell you *how often* a defense fired; OpenTelemetry
 tracing tells you *per invocation what happened*. The serverless Lambda package
 (`infrastructure/lambda/requirements-lambda.txt`) includes `strands-agents[otel]`
 and `aws-opentelemetry-distro`, and the compute module sets
 `AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument` on the chat Lambda (toggle:
-`enable_otel`, default on). With that, AgentCore auto-instruments Strands and
+`enable_otel`, default on). With that, the ADOT wrapper auto-instruments Strands and
 emits invocation logs, per-tool-call traces (which tool ran, input/output,
 latency), and guardrail blocks to CloudWatch — no custom instrumentation code.
 This makes the Layer 4 security blocks and the `answer/grounding_retry` path

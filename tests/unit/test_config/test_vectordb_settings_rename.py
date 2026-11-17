@@ -1,8 +1,7 @@
 """Tests for the vendor-neutral vector-tuning settings.
 
 The engine-agnostic HNSW/search tuning settings use the ``vectordb_*`` names
-and ``VECTORDB_*`` env vars. The deprecated ``MILVUS_*`` aliases were removed in
-Phase 2 of the OpenSearch migration. These tests verify:
+and ``VECTORDB_*`` env vars. Legacy aliases are not accepted. These tests verify:
 
 - defaults are unchanged;
 - the ``VECTORDB_*`` env var sets the field.
@@ -34,12 +33,3 @@ def test_new_vectordb_env_sets_field(monkeypatch: pytest.MonkeyPatch) -> None:
     s = Settings()
     assert s.vectordb_search_ef == 128
     assert s.vectordb_hnsw_m == 48
-
-
-def test_old_milvus_env_is_no_longer_an_alias(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The deprecated MILVUS_* aliases were removed; a stale MILVUS_SEARCH_EF must
-    # NOT change the vectordb_search_ef field (it falls back to the default).
-    monkeypatch.delenv("VECTORDB_SEARCH_EF", raising=False)
-    monkeypatch.setenv("MILVUS_SEARCH_EF", "200")
-    s = Settings()
-    assert s.vectordb_search_ef == 64

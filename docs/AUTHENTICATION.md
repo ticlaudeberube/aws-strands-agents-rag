@@ -1,7 +1,7 @@
 # Authentication
 
 Canonical reference for how users sign in to the deployed app, how API requests
-are authorized, and how to add users. Serverless (AWS) deployments only. Local
+are authorized, and how to add users. AWS (cloud) deployments only. Local
 development runs without authentication.
 
 ## Overview

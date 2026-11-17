@@ -13,4 +13,4 @@
 ## Environment Variables
 
 - All runtime config documented in `.env.example` (every variable). Never commit `.env`.
-- Use pydantic-settings for validation. Update `.env.example` and `docs/GETTING_STARTED.md#configuration` whenever you add a variable.
+- Use pydantic-settings for validation in `src/config/settings.py`. `document_loaders/local_settings.py` is a dataclass that reads `.env` with python-dotenv, by design. Update `.env.example` and `docs/GETTING_STARTED.md#configuration` whenever you add a variable.

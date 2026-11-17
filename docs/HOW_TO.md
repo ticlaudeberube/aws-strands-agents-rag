@@ -1,6 +1,6 @@
 # How to use this project
 
-This project is a dual-mode RAG application. The codebase supports both a local developer workflow and an AWS serverless deployment workflow.
+This project is a RAG application with a local developer workflow, a serverless-local workflow that runs the AWS code path against local containers, and an AWS (cloud) deployment workflow.
 
 ## 1. Choose your mode
 
@@ -21,13 +21,13 @@ Use this when you want to run the app on a laptop or dev machine.
 - A local OpenSearch container for document search, matching the serverless
   engine for dev/prod parity; see
   [docs/GETTING_STARTED.md](GETTING_STARTED.md) for the start → ingest → run steps.
-- Docker Compose for the consolidated `agentcore-rag` local stack
+- Docker Compose for the consolidated `agentcore-rag` local stack (the name is the compose project name, not an AgentCore service)
 
-### Serverless mode
+### AWS (cloud) mode
 
 Use this when you want the AWS production path.
 
-- `Lambda` / `AgentCore` execution pattern
+- `Lambda` execution (`agentcore_handler.lambda_handler`)
 - `Bedrock` for inference and embeddings
 - `OpenSearch Serverless` for vector search
 - `Redis` / `DynamoDB` for cache and session support
@@ -93,7 +93,7 @@ REDIS_ENDPOINT=...
 TAVILY_API_KEY=...
 ```
 
-4. Use the serverless deployment flow already implemented in the repo for Lambda/AgentCore operation.
+4. Use the Terraform deployment flow in [DEPLOYMENT.md](DEPLOYMENT.md) for AWS (cloud) operation.
 
 ## 4. Common commands
 

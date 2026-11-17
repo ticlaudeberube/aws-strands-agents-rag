@@ -1,11 +1,49 @@
 # Getting Started
 
-This project supports two active deployment modes, selected by `DEPLOYMENT_MODE` in `.env` and `src/config/settings.py`.
+`DEPLOYMENT_MODE` in `.env` and `src/config/settings.py` selects one of two values: `local` or `serverless`. The `serverless` value covers two setups, serverless-local and AWS (cloud).
 
 ## Deployment modes
 
-- `DEPLOYMENT_MODE=local` — FastAPI + Ollama + vector DB
-- `DEPLOYMENT_MODE=serverless` — Lambda + AgentCore + Bedrock + OpenSearch Serverless
+Three runtime setups exist. They differ in where the backends run, not in the agent logic:
+
+| Name | `DEPLOYMENT_MODE` | Where the backends run |
+|------|-------------------|------------------------|
+| Local | `local` | Ollama on the host, OpenSearch container, no AWS |
+| Serverless-local | `serverless` | DynamoDB Local, OpenSearch, and Redis containers, with real Bedrock calls. See [SERVERLESS_LOCAL.md](SERVERLESS_LOCAL.md). |
+| AWS (cloud) | `serverless` | Terraform-deployed stack in AWS (`us-east-1`). See [DEPLOYMENT.md](DEPLOYMENT.md). |
+
+`serverless` names the managed-service code path. Serverless-local and AWS (cloud) both use it.
+
+### Which mode to use
+
+- **Local.** Daily development and debugging. Use it for prompt, retrieval, and UI work. It needs no AWS account.
+- **Serverless-local.** Check the AWS code path (Lambda handler, Bedrock calls, DynamoDB sessions) before a deploy. Use it for a few targeted runs, not for bulk evaluation, because every chat message calls Bedrock.
+- **AWS (cloud).** Only after `terraform apply` for a stage. Use `dev` first. The stack is not applied yet (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+
+### What costs money
+
+| Mode | Free | Billed |
+|------|------|--------|
+| Local | Ollama (CPU, on the host), OpenSearch container, Docker | Optional Tavily web search (API key) |
+| Serverless-local | DynamoDB Local, OpenSearch, and Redis containers | Bedrock inference and embeddings, per token, on every chat message. Optional Tavily web search. |
+| AWS (cloud) | Gateway VPC endpoints (S3, DynamoDB) | Billed while the stack exists, even when idle: OpenSearch Serverless OCUs (`indexing_ocu` and `search_ocu` in each `.tfvars`), ElastiCache node hours, interface VPC endpoints (`aoss`, `bedrock-runtime`, `secretsmanager`) per hour per AZ, WAF, CloudWatch logs and alarms, Secrets Manager secrets, Cognito users. Lambda, API Gateway, DynamoDB, CloudFront, S3, and Bedrock are usage-based. |
+
+Current sizing from the `.tfvars` files:
+
+| Setting | dev | staging | prod |
+|---------|-----|---------|------|
+| OpenSearch OCUs (indexing / search) | 2 / 2 | 4 / 4 | 6 / 6 |
+| Redis node type | `cache.t4g.small` | `cache.t4g.medium` | `cache.r6g.large` |
+| Availability zones | 2 | 2 | 3 |
+
+NAT gateway is disabled (`enable_nat_gateway = false`), so Lambda reaches AWS services through VPC endpoints. Check current prices in the AWS pricing pages for `us-east-1`. This document does not list dollar amounts.
+
+### Keeping costs down
+
+- Stop local containers you are not using: `docker compose stop`.
+- In serverless-local, keep test runs short. Do not run evaluation sets against Bedrock unless you need the result.
+- Do not source `.env.serverless-local` in the shell you use for local-mode runs. The Bedrock settings then override local mode. See [SERVERLESS_LOCAL.md](SERVERLESS_LOCAL.md).
+- For AWS (cloud), tear down `dev` when you are not testing it. The OpenSearch OCU minimums and the ElastiCache node run whether or not traffic arrives. Run `terraform destroy` only with explicit approval for that stage.
 
 ## Local quick start
 
@@ -220,7 +258,7 @@ regulated data.
 ## What is actually supported
 
 - Local mode uses Ollama and a local OpenSearch container.
-- Serverless mode uses Bedrock, OpenSearch, Redis/DynamoDB, and AWS Lambda/AgentCore patterns.
+- Serverless mode uses Bedrock, OpenSearch, Redis/DynamoDB, and AWS Lambda.
 - Web search is optional and controlled by the current Tavily configuration.
 - Every query passes the security screen in `shared_route`, then the embedding scope gate inside the shared RAG routing (`route_rag_query`).
 

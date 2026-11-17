@@ -2,8 +2,7 @@
 
 Covers the pure validation helpers (security + scope detection), the Pydantic
 result models, and the ``create_rag_graph`` wiring (topic/security agents,
-reject nodes, routing functions). The Milvus-native agent class was removed in
-the OpenSearch migration; local answering now goes through
+reject nodes, routing functions). Local answering goes through
 ``LocalOpenSearchAgent`` + the shared routing, which is covered by
 ``test_local_opensearch_wiring.py`` and the ``rag_routing`` tests.
 """

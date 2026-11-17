@@ -1,11 +1,13 @@
 # Implementation Plan: Dual-Mode Deployment (Local Strands + Serverless AWS)
 
+> Status note: Local Mode uses the local OpenSearch container. Checkbox state is the record of completed work.
+
 ## Overview
 
 This plan converts the dual-mode deployment design into incremental coding steps. The guiding
 principle is that **Local Mode must never regress**: the first tasks introduce shared backend
 interfaces and the `create_rag_graph` dual-mode factory while keeping the existing Ollama +
-Milvus + FastAPI path behaving exactly as before. Only after the shared abstractions and the
+local FastAPI path behaving exactly as before. Only after the shared abstractions and the
 factory are in place do we build the serverless backend clients (Bedrock, OpenSearch, Redis),
 each fully unit/property-tested in isolation before being wired into the Lambda handler.
 
@@ -38,13 +40,13 @@ Both modes are validated by a final integration/smoke task.
   - [x] 1.3 Define shared backend interfaces/protocols for LLM, vector store, and cache
     - Create `src/tools/interfaces.py` with `Protocol`s: `LLMClient` (`generate`, `embed_text`), `VectorStore` (`knn_search`, `index_document`), `CacheBackend` (`get/set_embedding`, `get/set_search_results`), `SemanticCache` (`search_semantic_cache`, `store_semantic_cache`)
     - Implement `InMemoryCache` (L1/L2/L3 dicts, L2 TTL from `EMBEDDING_CACHE_TTL`) in `src/tools/in_memory_cache.py`, extracting the existing in-process dict behavior from `strands_graph_agent.py`
-    - Confirm existing `OllamaClient`, `MilvusVectorDB`, and `MilvusResponseCache` conform to these protocols (adapter shims only if needed; do not change their behavior)
+    - Confirm existing `OllamaClient` and the local OpenSearch clients conform to these protocols (adapter shims only if needed; do not change their behavior)
     - _Requirements: 1.2, 3.4_
 
 - [x] 2. Dual-mode factory (`create_rag_graph`) preserving local behavior
   - [x] 2.1 Implement the `create_rag_graph` dual-mode factory
-    - Add `create_rag_graph(settings, ollama_client=None, milvus_client=None, bedrock_client=None, opensearch_client=None, redis_cache=None)` to `src/agents/strands_graph_agent.py`
-    - Read `settings.deployment_mode` once at construction; for `"local"` wire `OllamaClient` + `MilvusVectorDB` + `InMemoryCache` + `MilvusResponseCache`; for `"serverless"` leave injection points for `BedrockClient` + `OpenSearchClient` + `RedisCache` (constructed in later tasks)
+    - Add `create_rag_graph(settings, ollama_client=None, bedrock_client=None, opensearch_client=None, redis_cache=None)` to `src/agents/strands_graph_agent.py`
+    - Read `settings.deployment_mode` once at construction; for `"local"` wire `OllamaClient` + the local OpenSearch clients (`rag-kb`, `rag-cache`) + `InMemoryCache`; for `"serverless"` leave injection points for `BedrockClient` + `OpenSearchClient` + `RedisCache` (constructed in later tasks)
     - Refactor `StrandsGraphRAGAgent` so `TopicChecker`/`SecurityChecker` remain pure/backend-agnostic and `RAGWorker` consumes injected backends through the shared interfaces
     - Keep the default (`deployment_mode="local"`) path byte-for-byte equivalent to current behavior; `api_server.py` continues to construct the local graph
     - _Requirements: 1.2, 2.7, 2.8, 5.1_
@@ -56,7 +58,7 @@ Both modes are validated by a final integration/smoke task.
     - File: `tests/test_graph_nodes.py`
 
   - [ ]* 2.3 Write unit tests for local-mode factory default path
-    - `create_rag_graph` with default settings produces an Ollama + Milvus-backed graph; mode read once and stable
+    - `create_rag_graph` with default settings produces an Ollama + local OpenSearch graph; mode read once and stable
     - Local `OllamaClient` uses `llama3.2:3b` (generation) and `nomic-embed-text:v1.5` (embeddings)
     - _Requirements: 1.2, 5.1_
 

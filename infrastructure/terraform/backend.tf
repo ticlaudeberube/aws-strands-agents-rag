@@ -9,8 +9,8 @@
 # with:  terraform init -backend=false
 terraform {
   backend "s3" {
-    bucket         = "strands-rag-tfstate"
-    key            = "serverless-deployment/terraform.tfstate"
+    bucket = "strands-rag-tfstate"
+    # key is set per stage at init: -backend-config="key=serverless-deployment/<stage>/terraform.tfstate"
     region         = "us-east-1"
     dynamodb_table = "strands-rag-tflock"
     encrypt        = true

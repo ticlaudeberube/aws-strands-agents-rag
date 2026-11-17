@@ -12,11 +12,6 @@
     "**/.git": true
   },
   "pylance.analysis.typeCheckingMode": "basic",
-  "chat.mcp.servers": {
-    "aws-knowledge": {
-      "url": "https://api.aws"
-    }
-  },
   "python.testing.pytestArgs": [
     "-o",
     "pythonpath=.",

@@ -159,3 +159,4 @@ document_loaders/milvus_docs/**
 **/test-results/**
 .playwright-mcp/**
 .env.serverless-local
+.agents/tasks/**

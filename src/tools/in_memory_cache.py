@@ -26,6 +26,7 @@ can wire it in as the Local Mode hot cache.
 
 from __future__ import annotations
 
+import threading
 import time
 
 __all__ = ["InMemoryCache"]
@@ -53,6 +54,7 @@ class InMemoryCache:
             ttl = get_settings().embedding_cache_ttl
 
         self.ttl: float = float(ttl)  # type: ignore[arg-type]
+        self._lock = threading.RLock()
 
         # L1: hot answer cache -> {cache_key: answer_payload}
         self._answer_cache: dict[str, dict] = {}
@@ -70,51 +72,58 @@ class InMemoryCache:
         Entries older than the configured TTL are treated as a miss and evicted
         lazily. A non-positive TTL disables expiry.
         """
-        entry = self._embedding_cache.get(cache_key)
-        if entry is None:
-            return None
+        with self._lock:
+            entry = self._embedding_cache.get(cache_key)
+            if entry is None:
+                return None
 
-        vector, stored_at = entry
-        if self.ttl > 0 and (time.monotonic() - stored_at) > self.ttl:
-            # Expired: evict and report a miss.
-            self._embedding_cache.pop(cache_key, None)
-            return None
-        return vector
+            vector, stored_at = entry
+            if self.ttl > 0 and (time.monotonic() - stored_at) > self.ttl:
+                # Expired: evict and report a miss.
+                self._embedding_cache.pop(cache_key, None)
+                return None
+            return vector
 
     def set_embedding(self, cache_key: str, vector: list[float]) -> None:
         """Store an embedding vector in L2 with the current timestamp."""
-        self._embedding_cache[cache_key] = (list(vector), time.monotonic())
+        with self._lock:
+            self._embedding_cache[cache_key] = (list(vector), time.monotonic())
 
     # ------------------------------------------------------------------ #
     # Layer 3 - search result cache (CacheBackend protocol)             #
     # ------------------------------------------------------------------ #
     def get_search_results(self, cache_key: str) -> list[dict] | None:
         """Return cached L3 search results for ``cache_key``, or ``None``."""
-        return self._search_cache.get(cache_key)
+        with self._lock:
+            return self._search_cache.get(cache_key)
 
     def set_search_results(self, cache_key: str, results: list[dict]) -> None:
         """Store L3 search results for ``cache_key``."""
-        self._search_cache[cache_key] = list(results)
+        with self._lock:
+            self._search_cache[cache_key] = list(results)
 
     # ------------------------------------------------------------------ #
     # Layer 1 - hot answer cache (local extension, used by the factory) #
     # ------------------------------------------------------------------ #
     def get_answer(self, cache_key: str) -> dict | None:
         """Return the cached L1 answer payload for ``cache_key``, or ``None``."""
-        return self._answer_cache.get(cache_key)
+        with self._lock:
+            return self._answer_cache.get(cache_key)
 
     def set_answer(self, cache_key: str, answer: dict) -> None:
         """Store an L1 answer payload for ``cache_key``."""
-        self._answer_cache[cache_key] = answer
+        with self._lock:
+            self._answer_cache[cache_key] = answer
 
     # ------------------------------------------------------------------ #
     # Maintenance helpers                                                #
     # ------------------------------------------------------------------ #
     def clear(self) -> None:
         """Clear all layers (L1/L2/L3). Primarily useful for tests."""
-        self._answer_cache.clear()
-        self._embedding_cache.clear()
-        self._search_cache.clear()
+        with self._lock:
+            self._answer_cache.clear()
+            self._embedding_cache.clear()
+            self._search_cache.clear()
 
     def ping(self) -> bool:
         """Health check. Always ``True`` for a process-local cache.

@@ -6,6 +6,8 @@ Verifies the Local Mode L1/L2/L3 behavior, including L2 TTL expiry honoring
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from src.tools.in_memory_cache import InMemoryCache
@@ -121,6 +123,34 @@ def test_clear_empties_all_layers():
     assert cache.get_embedding("e") is None
     assert cache.get_search_results("s") is None
     assert cache.get_answer("a") is None
+
+
+@pytest.mark.unit
+def test_cache_supports_concurrent_layer_access():
+    cache = InMemoryCache(ttl=3600)
+
+    def write_and_read(
+        index: int,
+    ) -> tuple[list[float] | None, list[dict] | None, dict | None]:
+        embedding = [float(index)]
+        results = [{"id": index}]
+        answer = {"answer": str(index)}
+        cache.set_embedding(str(index), embedding)
+        cache.set_search_results(str(index), results)
+        cache.set_answer(str(index), answer)
+        return (
+            cache.get_embedding(str(index)),
+            cache.get_search_results(str(index)),
+            cache.get_answer(str(index)),
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        values = list(executor.map(write_and_read, range(100)))
+
+    assert all(
+        value == ([float(index)], [{"id": index}], {"answer": str(index)})
+        for index, value in enumerate(values)
+    )
 
 
 @pytest.mark.unit

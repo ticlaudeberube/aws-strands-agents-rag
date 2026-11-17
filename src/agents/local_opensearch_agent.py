@@ -19,6 +19,7 @@ Design notes:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -203,7 +204,6 @@ class LocalOpenSearchAgent:
             max_tokens=max_tokens,
             **_history_kwargs(history),
         )
-        self._last_stream_tier = result.tier_used
         return result
 
     async def answer_question(
@@ -217,6 +217,7 @@ class LocalOpenSearchAgent:
         **_kwargs: Any,
     ) -> dict:
         result = self._run(question, top_k, temperature, max_tokens, history)
+        self._last_stream_tier = result.tier_used
         return {"answer": result.answer, "sources": result.sources}
 
     async def answer_question_no_cache(
@@ -230,6 +231,7 @@ class LocalOpenSearchAgent:
         **_kwargs: Any,
     ) -> tuple[str, list[dict]]:
         result = self._run(question, top_k, temperature, max_tokens, history)
+        self._last_stream_tier = result.tier_used
         return result.answer, result.sources
 
     async def stream_answer(
@@ -242,7 +244,10 @@ class LocalOpenSearchAgent:
         history: list[dict] | None = None,
         **_kwargs: Any,
     ):  # noqa: ANN201
-        result = self._run(question, top_k, temperature, max_tokens, history)
+        result = await asyncio.to_thread(
+            self._run, question, top_k, temperature, max_tokens, history
+        )
+        self._last_stream_tier = result.tier_used
         sources = list(result.sources)
         if result.cache_hit:
             for s in sources:
@@ -260,7 +265,10 @@ class LocalOpenSearchAgent:
         history: list[dict] | None = None,
         **_kwargs: Any,
     ):  # noqa: ANN201
-        result = self._run(question, top_k, temperature, max_tokens, history)
+        result = await asyncio.to_thread(
+            self._run, question, top_k, temperature, max_tokens, history
+        )
+        self._last_stream_tier = result.tier_used
         self._last_stream_sources = list(result.sources)
         yield result.answer
 
@@ -297,7 +305,10 @@ class LocalOpenSearchAgent:
                 "and TAVILY_API_KEY, then restart."
             )
             return
-        result = self._shared_route(question, force_web_search=True, **_history_kwargs(history))
+        result = await asyncio.to_thread(
+            self._shared_route, question, force_web_search=True, **_history_kwargs(history)
+        )
+        self._last_stream_tier = result.tier_used
         self._last_stream_sources = list(result.sources)
         yield result.answer
 

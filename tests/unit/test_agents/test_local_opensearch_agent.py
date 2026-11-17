@@ -8,6 +8,7 @@ using injected fakes (no live OpenSearch/Ollama).
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 from unittest.mock import patch
 
@@ -40,9 +41,11 @@ def _scope_stub() -> ScopeGate:
     )
 
 
-def _fake_graph(route_calls: list[dict]) -> dict:
+def _fake_graph(route_calls: list[dict], route_threads: list[int] | None = None) -> dict:
     def shared_route(question: str, **kwargs: Any) -> _FakeRoutingResult:
         route_calls.append({"question": question, **kwargs})
+        if route_threads is not None:
+            route_threads.append(threading.get_ident())
         return _FakeRoutingResult()
 
     return {
@@ -94,6 +97,78 @@ async def test_stream_answer_yields_answer_and_sets_sources() -> None:
 
     assert chunks == ["OpenSearch-backed answer"]
     assert agent._last_stream_sources == [{"text": "ctx", "distance": 0.9}]
+
+
+@pytest.mark.asyncio
+async def test_stream_answer_offloads_route_and_sets_metadata_on_event_loop() -> None:
+    route_calls: list[dict] = []
+    route_threads: list[int] = []
+    event_loop_thread = threading.get_ident()
+    with (
+        patch("src.tools.opensearch_client.OpenSearchClient.for_local") as mock_for_local,
+        patch(
+            "src.agents.strands_graph_agent.create_rag_graph",
+            return_value=_fake_graph(route_calls, route_threads),
+        ),
+    ):
+        mock_for_local.return_value.ensure_indexes.return_value = None
+        from src.agents.local_opensearch_agent import LocalOpenSearchAgent
+
+        agent = LocalOpenSearchAgent(_settings())
+        chunks = [c async for c in agent.stream_answer(question="q")]
+
+    assert chunks == ["OpenSearch-backed answer"]
+    assert route_threads and route_threads[0] != event_loop_thread
+    assert agent._last_stream_tier == "kb"
+    assert agent._last_stream_sources == [{"text": "ctx", "distance": 0.9}]
+
+
+@pytest.mark.asyncio
+async def test_stream_answer_no_cache_offloads_route() -> None:
+    route_calls: list[dict] = []
+    route_threads: list[int] = []
+    event_loop_thread = threading.get_ident()
+    with (
+        patch("src.tools.opensearch_client.OpenSearchClient.for_local") as mock_for_local,
+        patch(
+            "src.agents.strands_graph_agent.create_rag_graph",
+            return_value=_fake_graph(route_calls, route_threads),
+        ),
+    ):
+        mock_for_local.return_value.ensure_indexes.return_value = None
+        from src.agents.local_opensearch_agent import LocalOpenSearchAgent
+
+        agent = LocalOpenSearchAgent(_settings())
+        chunks = [c async for c in agent.stream_answer_no_cache(question="q")]
+
+    assert chunks == ["OpenSearch-backed answer"]
+    assert route_threads and route_threads[0] != event_loop_thread
+    assert agent._last_stream_tier == "kb"
+
+
+@pytest.mark.asyncio
+async def test_force_web_stream_offloads_route_after_checks() -> None:
+    route_calls: list[dict] = []
+    route_threads: list[int] = []
+    event_loop_thread = threading.get_ident()
+    with (
+        patch("src.tools.opensearch_client.OpenSearchClient.for_local") as mock_for_local,
+        patch(
+            "src.agents.strands_graph_agent.create_rag_graph",
+            return_value=_fake_graph(route_calls, route_threads),
+        ),
+    ):
+        mock_for_local.return_value.ensure_indexes.return_value = None
+        from src.agents.local_opensearch_agent import LocalOpenSearchAgent
+
+        agent = LocalOpenSearchAgent(_settings())
+        agent.web_search = object()
+        chunks = [chunk async for chunk in agent.stream_answer_web_search_only(question=ANCHORS[0])]
+
+    assert chunks == ["OpenSearch-backed answer"]
+    assert route_threads and route_threads[0] != event_loop_thread
+    assert route_calls == [{"question": ANCHORS[0], "force_web_search": True}]
+    assert agent._last_stream_tier == "kb"
 
 
 @pytest.mark.asyncio

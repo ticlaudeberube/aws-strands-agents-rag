@@ -99,12 +99,15 @@ knowledge base.
 
 ## Operational gaps
 
-### 9. ⚠️ (confirm) OpenSearch Serverless data-access policy
+### 9. ✅ OpenSearch Serverless data-access policy (Terraform fix)
 Production `OpenSearchClient` uses TLS + SigV4 (`aoss`) — correct for AOSS. The
-Lambda role gets `aoss:APIAccessAll` from the compute module, but AOSS also
-requires a **data-access policy** mapping the Lambda execution role to the
-collection. Verify that policy exists and includes the role, or retrieval/index
-calls will 403.
+Terraform data policy now includes both the deploying principal and the
+computed `strands-rag-${stage}-lambda-exec` role ARN, alongside the compute
+module's `aoss:APIAccessAll` permission. After an approved stage apply, verify
+the deployed policy includes the role before retrieval or indexing calls.
+
+This code fix does not populate the knowledge base. Keep the out-of-band secret
+setup in item 7 and the post-deploy document/index population in item 10.
 
 ### 9b. ✅ Frontend ↔ API response-contract mismatch (fixed)
 ~~The React app only spoke the OpenAI-style SSE `/v1/chat/completions` contract,

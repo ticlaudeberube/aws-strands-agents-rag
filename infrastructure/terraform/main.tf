@@ -86,6 +86,10 @@ module "compute" {
 
   name_prefix = local.name_prefix
 
+  # Lambda packaging (CI artifact)
+  lambda_package_path     = var.lambda_package_path
+  lambda_source_code_hash = var.lambda_source_code_hash
+
   # Networking (Req 11.4)
   private_subnet_ids       = module.networking.private_subnet_ids
   lambda_security_group_id = module.networking.lambda_security_group_id

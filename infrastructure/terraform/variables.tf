@@ -21,6 +21,18 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
+variable "lambda_package_path" {
+  description = "Path to the Lambda deployment zip built by CI. When null, a placeholder archive is built so the module validates/plans without a real artifact."
+  type        = string
+  default     = null
+}
+
+variable "lambda_source_code_hash" {
+  description = "Base64 SHA-256 of the Lambda deployment zip (from CI). When null, the placeholder archive hash is used."
+  type        = string
+  default     = null
+}
+
 # ---------------------------------------------------------------------------
 # Bedrock model configuration (Requirement 5.1, 5.2, 5.4)
 # ---------------------------------------------------------------------------

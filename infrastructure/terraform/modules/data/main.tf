@@ -215,7 +215,10 @@ resource "aws_opensearchserverless_access_policy" "data" {
           Permission   = ["aoss:*"]
         }
       ]
-      Principal = [data.aws_caller_identity.current.arn]
+      Principal = [
+        data.aws_caller_identity.current.arn,
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-lambda-exec",
+      ]
     }
   ])
 }

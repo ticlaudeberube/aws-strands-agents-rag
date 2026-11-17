@@ -32,6 +32,19 @@ pytest -vv
 pytest --durations=10
 ```
 
+## Full Validation
+
+`scripts/validate.sh` runs lint, format, types, unit tests, eval checks, integration tests,
+and live API regressions, and prints a summary. `scripts/validate.sh --static` skips the
+integration and live steps. Live tests need the API (`uv run python api_server.py`) and
+integration tests need OpenSearch and Ollama. Steps that need a service skip when it is down.
+
+- `tests/live/` (marker `live`): requests against the running API at `API_URL`.
+- `tests/eval/` (marker `eval`): follow-up floor limits, checked against
+  `eval/scope_scores_*.json`. Regenerate the caches with
+  `scripts/score_scope_sets.py --mode local|serverless` after changing the embedding model or the
+  labelled sets.
+
 ## Test Suite Overview
 
 | Directory | Purpose |

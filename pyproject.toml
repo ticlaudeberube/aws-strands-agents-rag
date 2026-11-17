@@ -76,6 +76,7 @@ line-length = 100
 target-version = ["py310"]
 
 [tool.ruff]
+extend-exclude = ["infrastructure/lambda/build", "infrastructure/lambda/dist"]
 target-version = "py310"
 line-length = 100
 
@@ -84,7 +85,7 @@ python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = false
-exclude = []
+exclude = ["^infrastructure/lambda/build/"]
 explicit_package_bases = true
 namespace_packages = true
 mypy_path = "."
@@ -144,6 +145,8 @@ markers = [
     "slow: Slow running tests",
     "health: Health check tests",
     "requires_vector_db: Tests requiring a reachable local vector database (auto-skipped when unavailable)",
+    "live: Requests against a running local API at API_URL (auto-skipped when unreachable)",
+    "eval: Scope-gate checks against cached scores in eval/ (auto-skipped when the cache is missing)",
 ]
 
 [tool.coverage.run]

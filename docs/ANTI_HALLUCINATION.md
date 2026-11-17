@@ -62,6 +62,13 @@ apply this shared refusal/caveat pipeline.
 
 ### Layer 3 — Post-generation grounding + confidence check (output gate)
 
+The grounding score is the share of answer content words that appear in the retrieved
+sources. A name the model supplies that neither the question nor the sources contain
+(for example "Joe Biden" for an unrelated question) is treated as unsupported, so the
+low-grounding caveat applies even when word overlap is high. Helpers:
+`unsupported_names` in `src/agents/rag_routing.py`. Coverage of entities the KB lacks is
+not checked yet (roadmap item 38).
+
 After an answer is generated, `rag_routing.evaluate_answer_quality(...)` (shared
 by both modes) scores it and applies **at most one** caveat, in priority order:
 

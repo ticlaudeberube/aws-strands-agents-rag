@@ -4,7 +4,7 @@ This roadmap tracks follow-up work for PII handling, Bedrock Guardrails, and
 document chunking. It is an implementation checklist, not a claim that the
 system is compliant or that AWS behavior has been validated.
 
-Items 1, 5, 12, 18, 22, 23, 24, and 25 were closed or reframed and their numbers are not reused. The
+Items 1, 5, 12, 18, 22, 23, 24, 25, and 36 were closed or reframed and their numbers are not reused. The
 other numbers stay the same because other docs cite them.
 
 Deployment detail and background are in [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
@@ -475,19 +475,6 @@ they still exist.
 
 **Status:** Option, not started. Local multi-turn works through the `messages` field. No session store exists.
 
-## 36. Ground or refuse answers the KB does not support
-
-**Status:** Open. Found with the leak above. For "Who is the US president", the model
-answered "Joe Biden" and cited unrelated KB passages (deep neural networks, Milvus
-architecture) as "the documentation". The grounding check did not caveat or refuse it.
-
-- Find out why the grounding check passed an answer whose cited passages are unrelated.
-- Decide whether to refuse answers with no grounded support, and check the local
-  model's answers when retrieval is weak.
-
-**Acceptance:** An off-topic question that the scope gate lets through, and an answer
-whose sources do not support it, get a refusal or a grounding caveat.
-
 ## 37. Remaining follow-up scope leaks
 
 **Status:** Open, reduced. The follow-up floor and the refused-turn filter are in place.
@@ -505,6 +492,114 @@ Held-out set: 60 questions, of which 28 are in scope and 32 out of scope. Record
 
 **Acceptance:** No out-of-scope follow-up in the tuning or held-out sets passes the gate,
 and the in-scope follow-ups that the floor blocks are reviewed.
+
+## 38. Answer what the knowledge base does not cover (Pinecone regression)
+
+**Status:** Open. "Can you tell me more about pinecone vector database" returns a Milvus
+answer. The KB has no Pinecone sources, so retrieval returns Milvus passages with
+relevance 0.76, which is above the web fallback threshold (0.15). No check flags the
+gap. Item 36 added a check for names the model supplies, but this answer names nothing
+new, so that check does not fire.
+
+- Tried and not shipped: treating any question term missing from the sources as a gap.
+  It routed generic phrasing ("obscure thing") to the web and added false notes, so
+  three existing grounding tests failed.
+- Options: (a) detect entity-like terms (product or person names) and treat only those
+  as gaps; (b) always add a note when a distinctive term is missing, without web routing;
+  (c) keep the current behaviour and document it.
+
+**Acceptance:** A question that names an entity absent from the KB gets web search when
+web search is enabled, or a note that the KB has no sources on it. Generic phrasing does
+not trigger either.
+
+## 39. Follow-up continuations blocked by the standalone floor
+
+**Status:** Open. Known regression. "Continue telling me more about it" after an in-scope
+answer is refused when the raw question scores below the floor (0.40 local). Joined with the
+earlier turn it scores about 0.41 to 0.45, below the 0.50 threshold.
+
+- Measured on `eval/scope_continuation.jsonl` (10 cases): 3 of 6 in-scope continuations are
+  blocked. All 4 off-topic continuations are blocked, which is correct. The known misses are
+  listed in `tests/eval/test_scope_floor.py` as strict xfails.
+- Tried and rejected: word lists of continuation words (hand-picked, fail on new phrasing) and
+  the cosine between the new question and the prior turn. The cosine does not separate them:
+  in-scope continuations score 0.36 to 0.49, off-topic follow-ups with the same wording score
+  0.35 to 0.42.
+- Options: (a) accept a follow-up whose joined score passes and whose topic matches the
+  accepted topic lexicon (item 40); (b) rely on the joined check and post-generation
+  grounding for continuations, and test how many off-topic answers that lets through; (c) a
+  small classifier on follow-ups, with its cost measured.
+
+**Acceptance:** The known-gap list in `tests/eval/test_scope_floor.py` is empty, and no
+off-topic continuation in the eval sets is accepted.
+
+## 40. Accepted topic lexicon from the knowledge base
+
+**Status:** Open. Proposed by the user. Replaces hand-picked word lists with terms taken from
+the data.
+
+- Build a lexicon from the indexed KB (distinctive terms in `rag-kb`) plus a curated list of
+  product and vendor names (for example Pinecone, Weaviate, Qdrant, Chroma), kept in a file
+  that is reviewed like code.
+- Use it as positive evidence in the scope gate and in the coverage check (item 38): a term in
+  the lexicon is on topic even when the KB has no sources on it, so the answer must say so.
+- Keep it out of the answer path: it decides scope and coverage only.
+
+**Acceptance:** "Can you tell me more about Pinecone" is accepted and answered with a clear
+note that the KB has no Pinecone sources (or web search, if item 38 chooses it). The lexicon is
+generated by a script and reviewed in the diff, not edited by hand in the code.
+
+## 41. Improve local answer latency
+
+**Status:** Open. Measured in the local UI: knowledge-base answers took 11.6 s to 23.8 s,
+and scope refusals took 0.2 s to 0.5 s. Ollama runs on CPU only on this machine, so
+generation dominates.
+
+- Set a baseline first. Run the same questions several times with `scripts/eval_local.py`
+  and record the median and p90 per tier. One run is noisy, so do not compare single runs.
+- Measure where the time goes: embedding, KB search, grounding retry, and generation. The
+  grounding retry runs a second search and a second generation, so it may double the time on
+  weak answers.
+- Options to test one at a time: a smaller or quantised generation model; a cap on output
+  tokens; a smaller context (fewer or shorter KB passages); keeping the model loaded between
+  requests (`OLLAMA_KEEP_ALIVE`); streaming the first tokens to the UI.
+- Do not change the answer path until the baseline and the change are both measured on the same
+  questions.
+
+**Acceptance:** The median and p90 for KB answers are recorded before and after, the change
+keeps the eval pass rate and grounding within the current limits, and the target latency is set
+from the baseline.
+
+## 42. Prevent unsupported product claims and misleading citations
+
+**Status:** Open. A question about the misspelled product name “Weavate” (intended to be
+Weaviate) received claims that Weaviate is fast, scalable, comparable with Milvus, and has
+documented strengths and limitations, although the KB contains Milvus documentation and no
+Weaviate source or supporting URL. A caveat did not prevent unsupported claims from being
+presented as if they were documented.
+
+- Detect when an entity or product claim in the question is absent from the retrieved KB
+  sources, rather than treating semantically related passages about another product as support.
+  Define how entity aliases, spelling correction (including Weaviate/“Weavate”), and generic
+  terms are distinguished before choosing a detection method.
+- Analyze response behavior for an unsupported entity: refuse the unsupported claim, or clearly
+  qualify the answer as unavailable from the KB. Do not let a caveat coexist with confident
+  product facts that the retrieved sources do not support.
+- Require source URLs for claims when the KB metadata provides them, and make the answer's
+  citations map to the sources that actually support the claim. Do not invent a URL or imply
+  that a web result was retrieved from the KB.
+- Decide whether an external/web fallback is appropriate when the KB lacks coverage. If used,
+  label external evidence separately from KB evidence and preserve the refusal or qualification
+  when no trustworthy external source is available. Compare this with a KB-only refusal.
+- Add regression cases for an absent product (including the Weaviate spelling variant), a
+  product supported by the KB, related-but-wrong product passages such as Milvus, missing source
+  URLs, and web fallback results. Measure claim coverage and citation accuracy alongside the
+  existing grounding score.
+
+**Acceptance:** An answer does not present unsupported claims about a product absent from the KB
+as KB-backed facts; it either refuses or clearly qualifies them according to the chosen policy.
+When source URLs exist, citations identify the supporting source, and any web evidence is labeled
+separately from KB evidence. Regression tests cover the absent-product and spelling-variant case.
 
 ## Operational notes
 

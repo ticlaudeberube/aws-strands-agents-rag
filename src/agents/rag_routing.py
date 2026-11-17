@@ -373,12 +373,45 @@ def compute_grounding_score(answer: str, sources: list[dict]) -> float:
     return len(supported) / len(answer_tokens)
 
 
+_CAPITALIZED_NAME_RE = re.compile(r"\b[A-Z][a-zA-Z]{2,}\b")
+_TERM_RE = re.compile(r"[a-z][a-z0-9_-]{3,}")
+_ANY_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
+def unsupported_names(answer: str, question: str, sources: list[dict]) -> list[str]:
+    """Return capitalised names in ``answer`` that neither the question nor the sources contain.
+
+    Only capitalised words that do not start a sentence count. A capital at the start of a
+    sentence says nothing about whether the word is a name, so it is skipped without a word list.
+    """
+    question_terms = set(_ANY_TOKEN_RE.findall(question.lower()))
+    source_terms = set(_ANY_TOKEN_RE.findall(_source_text(sources).lower()))
+    names: list[str] = []
+    for match in _CAPITALIZED_NAME_RE.finditer(answer):
+        if _starts_sentence(answer, match.start()):
+            continue
+        name = match.group(0)
+        lowered = name.lower()
+        if lowered in question_terms or lowered in source_terms:
+            continue
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def _starts_sentence(text: str, index: int) -> bool:
+    """Return True when the word at ``index`` begins a sentence, line, or list item."""
+    before = text[:index].rstrip(" \t")
+    return not before or before[-1] in ".!?:\n*-"
+
+
 def evaluate_answer_quality(
     answer: str,
     sources: list[dict],
     confidence: float,
     grounding_threshold: float = DEFAULT_GROUNDING_THRESHOLD,
     confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
+    question: str | None = None,
 ) -> tuple[str, float, float, str | None]:
     """Assess a freshly generated answer and return any quality caveat to apply.
 
@@ -405,6 +438,10 @@ def evaluate_answer_quality(
         return answer, confidence, 1.0, None
 
     grounding_score = compute_grounding_score(answer, sources)
+    if question is not None and unsupported_names(answer, question, sources):
+        # A name the model supplied that neither the question nor the sources contain
+        # is treated as unsupported, whatever the word overlap.
+        grounding_score = min(grounding_score, grounding_threshold - 1e-6)
 
     if grounding_score < grounding_threshold:
         logger.warning(
@@ -443,6 +480,7 @@ def _apply_grounding_check(
     threshold: float,
     metric_emitter: Callable[[str], None] | None,
     confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
+    question: str | None = None,
 ) -> RoutingResult:
     """Annotate ``result`` with grounding/confidence caveats (router binding).
 
@@ -457,6 +495,7 @@ def _apply_grounding_check(
         result.confidence_score,
         grounding_threshold=threshold,
         confidence_threshold=confidence_threshold,
+        question=question,
     )
     result.grounding_score = grounding_score
     result.answer = annotated
@@ -1020,6 +1059,7 @@ def route_rag_query(
         grounding_threshold,
         metric_emitter,
         confidence_threshold=confidence_threshold,
+        question=search_question,
     )
 
     # Cache the answer as generated (without the advisory caveat) so cache hits

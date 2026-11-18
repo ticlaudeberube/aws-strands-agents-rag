@@ -161,14 +161,8 @@ def prime_cache(
             index,
         )
 
-        if opensearch is None:
-            from src.tools.opensearch_client import OpenSearchClient
-
-            opensearch = OpenSearchClient(settings=settings)
-        if bedrock is None:
-            from src.tools.bedrock_client import BedrockClient
-
-            bedrock = BedrockClient(settings=settings)
+        if opensearch is None or bedrock is None:
+            raise ValueError("write mode requires injected clients; use --invoke-lambda")
 
         opensearch.ensure_cache_index()
         finder = getattr(opensearch, "find_cached_question", None)

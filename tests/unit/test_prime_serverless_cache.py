@@ -133,6 +133,16 @@ def test_write_rejects_stage_target_mismatch() -> None:
         )
 
 
+def test_write_without_injected_clients_requires_lambda_delegation() -> None:
+    with pytest.raises(ValueError, match="use --invoke-lambda"):
+        prime_cache(
+            [_row()],
+            settings=_settings(),
+            write=True,
+            stage="dev",
+        )
+
+
 def test_write_skips_existing_logical_key_and_uses_idless_store() -> None:
     fake_os = _FakeOpenSearch()
     fake_bedrock = _FakeBedrock()

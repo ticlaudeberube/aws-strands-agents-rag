@@ -30,7 +30,7 @@ class _FakeOpenSearch:
         self.ensure_indexes_called = True
 
     def index_document(
-        self, index: str, doc_id: str, vector: list[float], text: str, metadata: dict
+        self, index: str, doc_id: str | None, vector: list[float], text: str, metadata: dict
     ) -> None:
         self.indexed.append(
             {"index": index, "doc_id": doc_id, "vector": vector, "text": text, "metadata": metadata}
@@ -76,7 +76,8 @@ def test_ingest_embeds_with_bedrock_and_indexes_with_expected_shape() -> None:
     assert first["text"]
     assert first["metadata"]["document_name"] == "doc-a"
     assert first["metadata"]["embedding_pipeline"] == EMBEDDING_PIPELINE
-    assert first["doc_id"].startswith("doc-a-")
+    assert first["metadata"]["chunk_key"]
+    assert first["doc_id"] is None
 
 
 def test_ingest_chunks_long_documents() -> None:

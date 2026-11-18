@@ -1,9 +1,7 @@
 # Terraform and provider version pinning (Requirement 11.8).
 #
-# NOTE on required_version: the design document specifies ">= 1.6.0", but the
-# Terraform binary available in this environment is v1.5.7. We relax the floor
-# to ">= 1.5.0" so that `terraform init`/`validate`/`fmt` run here. Bump this
-# back to ">= 1.6.0" in CI/production where a newer Terraform is installed.
+# Terraform 1.17.2 is the validation/deployment target when available. The
+# floor remains >= 1.5.0 for compatibility with older supported environments.
 #
 # NOTE on the aws provider pin: the design mentions "~> 5.60". The official
 # terraform-aws-modules/vpc/aws module used by the networking child module

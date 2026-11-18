@@ -24,6 +24,10 @@ provider "aws" {
 locals {
   name_prefix = "strands-rag-${var.stage}"
 
+  # Temporary supplied AOSS collection ARN. AOSS APIAccessAll requires the
+  # collection ID, not the collection name.
+  aoss_collection_arn = "arn:aws:aoss:${var.aws_region}:${var.aoss_account_id}:collection/${var.aoss_collection_id}"
+
   common_tags = merge(
     {
       Project     = "strands-rag"
@@ -58,7 +62,7 @@ module "data" {
   name_prefix             = local.name_prefix
   private_subnet_ids      = module.networking.private_subnet_ids
   redis_security_group_id = module.networking.redis_security_group_id
-  aoss_vpc_endpoint_id    = module.networking.vpc_endpoint_ids["aoss"]
+  aoss_vpc_endpoint_id    = var.aoss_source_vpce_id
 
   redis_node_type           = var.redis_node_type
   chunk_manifest_table_name = var.chunk_manifest_table_name
@@ -214,7 +218,7 @@ module "compute" {
   chunk_manifest_table_name      = module.data.chunk_manifest_table_name
   chunk_manifest_table_arn       = module.data.chunk_manifest_table_arn
   opensearch_collection_name     = module.data.opensearch_collection_name
-  opensearch_collection_arn      = module.data.opensearch_collection_arn
+  opensearch_collection_arn      = local.aoss_collection_arn
   opensearch_collection_endpoint = module.data.opensearch_collection_endpoint
   opensearch_cache_index         = var.opensearch_cache_index
   redis_primary_endpoint         = module.data.redis_primary_endpoint

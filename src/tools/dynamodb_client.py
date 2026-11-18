@@ -87,6 +87,7 @@ class DynamoDBClient:
         if self._resource is None:
             try:
                 import boto3  # type: ignore[import-untyped]  # noqa: PLC0415  (lazy, serverless-only)
+                from botocore.config import Config  # type: ignore[import-untyped]  # noqa: PLC0415
             except ImportError as exc:  # pragma: no cover - env-dependent
                 raise RuntimeError(
                     "boto3 is required to use DynamoDBClient in serverless mode. "
@@ -94,7 +95,15 @@ class DynamoDBClient:
                 ) from exc
 
             region = getattr(self._settings, "aws_region", None) or "us-east-1"
-            self._resource = boto3.resource("dynamodb", region_name=region)
+            config = Config(
+                connect_timeout=getattr(self._settings, "dynamodb_connect_timeout_seconds", 2),
+                read_timeout=getattr(self._settings, "dynamodb_read_timeout_seconds", 3),
+                retries={
+                    "mode": "standard",
+                    "total_max_attempts": getattr(self._settings, "dynamodb_max_attempts", 2),
+                },
+            )
+            self._resource = boto3.resource("dynamodb", region_name=region, config=config)
         return self._resource
 
     def _session_table(self) -> Any:
@@ -139,8 +148,8 @@ class DynamoDBClient:
             items = response.get("Items", [])
             return list(items)
         except Exception as exc:  # noqa: BLE001 - any read failure degrades gracefully
-            logger.warning("DynamoDB session read failed for session %s: %s", session_id, exc)
-            raise SessionReadError(str(exc)) from exc
+            logger.warning("DynamoDB session read failed")
+            raise SessionReadError("DynamoDB session read failed") from exc
 
     def persist_turn(
         self,
@@ -180,8 +189,8 @@ class DynamoDBClient:
             table.put_item(Item=item)
             return ttl
         except Exception as exc:  # noqa: BLE001
-            logger.error("DynamoDB session write failed for session %s: %s", session_id, exc)
-            raise SessionWriteError(str(exc)) from exc
+            logger.error("DynamoDB session write failed")
+            raise SessionWriteError("DynamoDB session write failed") from exc
 
     # ------------------------------------------------------------------ #
     # Analytics (best-effort audit)                                      #
@@ -196,5 +205,5 @@ class DynamoDBClient:
             item = dict(record)
             item.setdefault("record_id", str(uuid.uuid4()))
             self._analytics_table().put_item(Item=item)
-        except Exception as exc:  # noqa: BLE001 - audit is best-effort
-            logger.warning("DynamoDB analytics write failed: %s", exc)
+        except Exception:  # noqa: BLE001 - audit is best-effort
+            logger.warning("DynamoDB analytics write failed")

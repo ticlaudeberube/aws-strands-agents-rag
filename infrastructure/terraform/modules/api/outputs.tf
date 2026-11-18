@@ -1,13 +1,13 @@
 # API child module outputs (task 16.1).
 
 output "api_endpoint" {
-  description = "Base invoke URL of the HTTP API ($default stage). POST /chat and GET /health are served from here."
-  value       = aws_apigatewayv2_stage.default.invoke_url
+  description = "Base invoke URL of the REST API default stage. POST /chat and GET /health are served from here."
+  value       = "https://${aws_api_gateway_rest_api.this.id}.execute-api.${var.aws_region}.amazonaws.com/${aws_api_gateway_stage.default.stage_name}"
 }
 
 output "api_id" {
-  description = "ID of the HTTP API."
-  value       = aws_apigatewayv2_api.this.id
+  description = "ID of the REST API."
+  value       = aws_api_gateway_rest_api.this.id
 }
 
 output "user_pool_id" {

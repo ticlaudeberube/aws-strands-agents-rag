@@ -20,6 +20,16 @@ output "analytics_table_arn" {
   value       = aws_dynamodb_table.analytics.arn
 }
 
+output "chunk_manifest_table_name" {
+  description = "Name of the DynamoDB logical chunk manifest and lease table."
+  value       = aws_dynamodb_table.chunk_manifest.name
+}
+
+output "chunk_manifest_table_arn" {
+  description = "ARN of the DynamoDB logical chunk manifest and lease table."
+  value       = aws_dynamodb_table.chunk_manifest.arn
+}
+
 output "thresholds_table_name" {
   description = "Name of the DynamoDB thresholds table (runtime-tunable anti-hallucination knobs)."
   value       = aws_dynamodb_table.thresholds.name

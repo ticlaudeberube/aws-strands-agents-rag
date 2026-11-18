@@ -33,6 +33,24 @@ variable "opensearch_cache_index" {
   default     = "rag-cache"
 }
 
+variable "aoss_collection_id" {
+  description = "Supplied OpenSearch Serverless collection ID used in APIAccessAll ARNs."
+  type        = string
+  default     = "enj6qhqnq4ajdklp3uo3"
+}
+
+variable "aoss_account_id" {
+  description = "AWS account ID owning the supplied OpenSearch Serverless collection."
+  type        = string
+  default     = "996428372683"
+}
+
+variable "aoss_source_vpce_id" {
+  description = "Supplied OpenSearch Serverless VPCE ID used by the temporary network policy."
+  type        = string
+  default     = "vpce-00d09aa6e8bc055f8"
+}
+
 variable "lambda_package_path" {
   description = "Absolute path to the finalized Lambda deployment zip uploaded to the stage's private S3 artifact bucket. Omit only for no-artifact validation."
   type        = string

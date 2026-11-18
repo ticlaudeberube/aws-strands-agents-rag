@@ -34,9 +34,10 @@ terraform {
 data "aws_caller_identity" "current" {}
 
 locals {
-  session_table_name    = "${var.name_prefix}-${var.session_table_name}"
-  analytics_table_name  = "${var.name_prefix}-${var.analytics_table_name}"
-  thresholds_table_name = "${var.name_prefix}-${var.thresholds_table_name}"
+  session_table_name        = "${var.name_prefix}-${var.session_table_name}"
+  analytics_table_name      = "${var.name_prefix}-${var.analytics_table_name}"
+  thresholds_table_name     = "${var.name_prefix}-${var.thresholds_table_name}"
+  chunk_manifest_table_name = "${var.name_prefix}-${var.chunk_manifest_table_name}"
 }
 
 # ---------------------------------------------------------------------------
@@ -103,8 +104,23 @@ resource "aws_dynamodb_table" "analytics" {
   tags = merge(var.tags, { Name = local.analytics_table_name })
 }
 
-# ---------------------------------------------------------------------------
-# DynamoDB — thresholds table (runtime-tunable anti-hallucination knobs)
+resource "aws_dynamodb_table" "chunk_manifest" {
+  name         = local.chunk_manifest_table_name
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "chunk_key"
+
+  attribute {
+    name = "chunk_key"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  tags = merge(var.tags, { Name = local.chunk_manifest_table_name })
+}
+
 #   PK name (String); PAY_PER_REQUEST. Each item overrides the matching
 #   settings.py default, read once at Lambda cold start by the application's
 #   ThresholdStore so operators can retune grounding without a redeploy. No TTL
@@ -147,26 +163,33 @@ resource "aws_opensearchserverless_security_policy" "encryption" {
 }
 
 # ---------------------------------------------------------------------------
-# OpenSearch Serverless — network policy (VPC-only, no public access)
-#   AllowFromPublic = false + SourceVPCEs pins access to the aoss VPC endpoint
-#   from the networking module (Requirement 4.5).
+# OpenSearch Serverless — network policy.
+#   Public access and the supplied VPCE are temporary values. Review the
+#   resulting exposure and the VPCE mismatch in roadmap item 43.
 # ---------------------------------------------------------------------------
 resource "aws_opensearchserverless_security_policy" "network" {
   name        = "${substr(var.collection_name, 0, 20)}-net"
   type        = "network"
-  description = "VPC-only network policy for the ${var.collection_name} collection (no public access)."
+  description = "Temporary public and supplied-VPCE network policy for the ${var.collection_name} collection."
 
   policy = jsonencode([
     {
-      Description = "VPC-only access to the ${var.collection_name} collection endpoint."
       Rules = [
         {
-          ResourceType = "collection"
           Resource     = ["collection/${var.collection_name}"]
+          ResourceType = "collection"
         }
       ]
-      AllowFromPublic = false
-      SourceVPCEs     = [var.aoss_vpc_endpoint_id]
+      AllowFromPublic = true
+    },
+    {
+      Rules = [
+        {
+          Resource     = ["collection/${var.collection_name}"]
+          ResourceType = "collection"
+        }
+      ]
+      SourceVPCEs = [var.aoss_vpc_endpoint_id]
     }
   ])
 }
@@ -192,16 +215,12 @@ resource "aws_opensearchserverless_collection" "rag_vectors" {
 
 # ---------------------------------------------------------------------------
 # OpenSearch Serverless — data access policy
-#   Grants the deploying principal full collection + index data permissions so
-#   the application (and the Lambda role, added in task 15) can create the
-#   rag-kb / rag-cache indexes and read/write documents.
+#   Grants the deploying principal and application role full access. The
+#   optional diagnostic principal has a separate root-level policy so Terraform
+#   can depend on the compute role without creating a compute/data cycle.
 # ---------------------------------------------------------------------------
-resource "aws_opensearchserverless_access_policy" "data" {
-  name        = "${substr(var.collection_name, 0, 20)}-data"
-  type        = "data"
-  description = "Data access policy for the ${var.collection_name} collection and its indexes."
-
-  policy = jsonencode([
+locals {
+  aoss_data_policy = [
     {
       Rules = [
         {
@@ -220,7 +239,14 @@ resource "aws_opensearchserverless_access_policy" "data" {
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-lambda-exec",
       ]
     }
-  ])
+  ]
+}
+
+resource "aws_opensearchserverless_access_policy" "data" {
+  name        = "${substr(var.collection_name, 0, 20)}-data"
+  type        = "data"
+  description = "Data access policy for the ${var.collection_name} collection and its indexes."
+  policy      = jsonencode(local.aoss_data_policy)
 }
 
 # ---------------------------------------------------------------------------

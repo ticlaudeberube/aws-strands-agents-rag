@@ -114,15 +114,11 @@ resource "aws_security_group" "vpc_endpoints" {
 # ---------------------------------------------------------------------------
 # Interface VPC endpoints (OpenSearch Serverless, Bedrock runtime, Secrets Mgr)
 # ---------------------------------------------------------------------------
-resource "aws_vpc_endpoint" "aoss" {
-  vpc_id              = module.vpc.vpc_id
-  service_name        = "com.amazonaws.${var.aws_region}.aoss"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = module.vpc.private_subnets
-  security_group_ids  = [aws_security_group.vpc_endpoints.id]
-  private_dns_enabled = true
-
-  tags = merge(var.tags, { Name = "${var.name_prefix}-aoss-vpce" })
+resource "aws_opensearchserverless_vpc_endpoint" "aoss" {
+  name               = "${var.name_prefix}-aoss-vpce"
+  vpc_id             = module.vpc.vpc_id
+  subnet_ids         = module.vpc.private_subnets
+  security_group_ids = [aws_security_group.vpc_endpoints.id]
 }
 
 resource "aws_vpc_endpoint" "bedrock_runtime" {

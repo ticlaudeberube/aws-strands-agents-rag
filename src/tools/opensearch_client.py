@@ -32,6 +32,7 @@ module import time.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from datetime import datetime, timezone
@@ -42,7 +43,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["OpenSearchClient"]
+__all__ = ["OpenSearchClient", "logical_cache_key"]
 
 # Fallback HNSW parameters, used only when settings are unavailable
 # (Requirements 4.1, 4.6). The live values are read from Settings in __init__ so
@@ -52,6 +53,12 @@ HNSW_M = 30
 HNSW_EF_CONSTRUCTION = 200
 VECTOR_DIM = 768
 SPACE_TYPE = "cosinesimil"  # OpenSearch cosine similarity space
+
+
+def logical_cache_key(question: str) -> str:
+    """Return a stable key for a cache question's logical identity."""
+    canonical = " ".join(question.split()).casefold()
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _import_opensearchpy() -> Any:
@@ -105,6 +112,7 @@ class OpenSearchClient:
 
         self.settings = settings
         self.endpoint = settings.opensearch_endpoint
+        self.serverless = getattr(settings, "deployment_mode", "local") == "serverless"
         self.kb_index = settings.opensearch_kb_index
         self.cache_index = settings.opensearch_cache_index
         self.vector_dim = settings.bedrock_pca_target_dim or VECTOR_DIM
@@ -341,22 +349,80 @@ class OpenSearchClient:
             results.append(document)
         return results
 
+    def _index_write_kwargs(
+        self,
+        *,
+        index: str,
+        body: dict[str, Any],
+        doc_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Build an index request with mode-specific refresh behavior.
+
+        Local OpenSearch supports an immediate ``refresh=True`` write. Classic
+        OpenSearch Serverless rejects that refresh policy, so serverless writes
+        omit the parameter and use the service's normal refresh behavior.
+        """
+        kwargs: dict[str, Any] = {"index": index, "body": body}
+        if not self.serverless:
+            kwargs["refresh"] = True
+        if doc_id:
+            kwargs["id"] = doc_id
+        return kwargs
+
     def index_document(
         self,
         index: str,
-        doc_id: str,
+        doc_id: str | None,
         vector: list[float],
         text: str,
         metadata: dict,
     ) -> None:
-        """Index a single document chunk into ``index`` (upsert by ``doc_id``)."""
+        """Index a document, omitting caller IDs for Classic AOSS vector writes.
+
+        Local OpenSearch retains explicit-ID upserts. Classic OpenSearch
+        Serverless VECTORSEARCH collections require an ID-less document write,
+        so the serverless path stores logical identity in the document instead.
+        The serverless request also omits the unsupported ``refresh=True``
+        parameter.
+        """
         document = {
             "vector": vector,
             "text": text,
             "metadata": metadata or {},
         }
-        self.client.index(index=index, id=doc_id, body=document, refresh=True)
-        logger.debug("Indexed document %s into %s", doc_id, index)
+        if metadata and metadata.get("chunk_key"):
+            # A top-level keyword field makes exact logical-key recovery
+            # independent of dynamic mapping under the metadata object.
+            document["chunk_key"] = metadata["chunk_key"]
+        effective_id = None if self.serverless else doc_id
+        self.client.index(
+            **self._index_write_kwargs(index=index, body=document, doc_id=effective_id)
+        )
+        logger.debug("Indexed document %s into %s", effective_id or "(auto-id)", index)
+
+    def find_by_chunk_key(self, index: str, chunk_key: str) -> dict[str, Any] | None:
+        """Find a stored chunk by its deterministic logical key.
+
+        The top-level keyword field is used for new writes. The metadata
+        fallback lets recovery discover chunks written by an earlier build that
+        stored the key only inside ``metadata``.
+        """
+        body = {
+            "size": 1,
+            "_source": False,
+            "query": {
+                "bool": {
+                    "should": [
+                        {"term": {"chunk_key": chunk_key}},
+                        {"term": {"metadata.chunk_key.keyword": chunk_key}},
+                    ],
+                    "minimum_should_match": 1,
+                }
+            },
+        }
+        response = self.client.search(index=index, body=body)
+        hits = (response or {}).get("hits", {}).get("hits", [])
+        return hits[0] if hits else None
 
     # ------------------------------------------------------------------
     # SemanticCache protocol
@@ -419,16 +485,90 @@ class OpenSearchClient:
         answer: str,
         sources: list[dict],
     ) -> None:
-        """Upsert a cache entry into the ``rag-cache`` Layer 4 cache index."""
+        """Store a cache entry with a deterministic logical key.
+
+        Classic AOSS receives no explicit document ID. The key is stored in the
+        document so a later write can find the logical entry before creating a
+        second auto-ID document.
+        """
         document = {
             "question": question,
+            "cache_key": logical_cache_key(question),
             "vector": query_vector,
             "answer": answer,
             "sources": sources or [],
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        self.client.index(index=self.cache_index, body=document, refresh=True)
-        logger.debug("Stored semantic cache entry for: %s", question[:60])
+        self.client.index(**self._index_write_kwargs(index=self.cache_index, body=document))
+        logger.debug("Stored semantic cache entry in %s", self.cache_index)
+
+    def find_cached_question(
+        self, question: str, cache_key: str | None = None
+    ) -> dict[str, Any] | None:
+        """Find a cache entry by key or exact question without answer/source data.
+
+        The first query covers the current keyword mapping without reading any
+        document fields. Older cache indexes mapped ``question`` as text and
+        have no ``cache_key`` field, so a bounded phrase query requests only the
+        question field and verifies the normalized value client-side.
+        """
+        key = cache_key or logical_cache_key(question)
+        body = {
+            "size": 1,
+            "_source": False,
+            "query": {
+                "bool": {
+                    "should": [
+                        {"term": {"cache_key": key}},
+                        {"term": {"question.keyword": question}},
+                    ],
+                    "minimum_should_match": 1,
+                }
+            },
+        }
+        response = self.client.search(index=self.cache_index, body=body)
+        hits = (response or {}).get("hits", {}).get("hits", [])
+        if hits:
+            first_hit = hits[0]
+            if isinstance(first_hit, dict):
+                return first_hit
+
+        # Compatibility with the original text-only question mapping. Do not
+        # request answers or sources; compare the returned question exactly by
+        # the same logical-key normalization used for new records.
+        legacy_body = {
+            "size": 100,
+            "_source": ["question"],
+            "query": {"match_phrase": {"question": question}},
+        }
+        legacy_response = self.client.search(index=self.cache_index, body=legacy_body)
+        for hit in (legacy_response or {}).get("hits", {}).get("hits", []):
+            stored_question = (hit.get("_source", {}) or {}).get("question")
+            if isinstance(stored_question, str) and logical_cache_key(stored_question) == key:
+                if isinstance(hit, dict):
+                    return hit
+        return None
+
+    def list_cached_questions(self, limit: int = 100) -> list[dict[str, str]]:
+        """Return question metadata only from the private semantic cache."""
+        safe_limit = max(1, min(int(limit), 100))
+        body = {
+            "size": safe_limit,
+            "_source": ["question", "created_at"],
+            "sort": [{"created_at": {"order": "desc"}}],
+            "query": {"match_all": {}},
+        }
+        response = self.client.search(index=self.cache_index, body=body)
+        seen: set[str] = set()
+        result: list[dict[str, str]] = []
+        for hit in (response or {}).get("hits", {}).get("hits", []):
+            source = hit.get("_source", {}) or {}
+            question = source.get("question", "")
+            if not isinstance(question, str) or not question.strip() or question in seen:
+                continue
+            seen.add(question)
+            result.append({"id": str(hit.get("_id", "")), "question": question})
+        return result
 
     # ------------------------------------------------------------------
     # Index management
@@ -451,6 +591,7 @@ class OpenSearchClient:
             },
             "text": {"type": "text"},
             "metadata": {"type": "object", "enabled": True},
+            "chunk_key": {"type": "keyword"},
         }
         if extra_properties:
             properties.update(extra_properties)
@@ -461,19 +602,44 @@ class OpenSearchClient:
         }
 
     def ensure_indexes(self) -> None:
-        """Create the ``rag-kb`` and ``rag-cache`` indexes if they do not exist."""
-        if not self.client.indices.exists(index=self.kb_index):
-            self.client.indices.create(index=self.kb_index, body=self._knn_index_body())
-            logger.info("Created OpenSearch KB index: %s", self.kb_index)
+        """Create both indexes if absent, tolerating concurrent creators."""
+        self._ensure_index(self.kb_index, self._knn_index_body())
+        self.ensure_cache_index()
 
-        if not self.client.indices.exists(index=self.cache_index):
-            cache_body = self._knn_index_body(
-                extra_properties={
-                    "question": {"type": "text"},
-                    "answer": {"type": "text"},
-                    "sources": {"type": "object", "enabled": True},
-                    "created_at": {"type": "date"},
-                }
-            )
-            self.client.indices.create(index=self.cache_index, body=cache_body)
-            logger.info("Created OpenSearch cache index: %s", self.cache_index)
+    def _ensure_index(self, index: str, body: dict[str, Any]) -> None:
+        if self.client.indices.exists(index=index):
+            return
+        try:
+            self.client.indices.create(index=index, body=body)
+        except Exception as exc:  # concurrent create can report 400/409
+            status = getattr(exc, "status_code", None)
+            if status is None:
+                status = (
+                    getattr(exc, "error", {}).get("status")
+                    if isinstance(getattr(exc, "error", None), dict)
+                    else None
+                )
+            if int(status or 0) not in (400, 409) or not self.client.indices.exists(index=index):
+                raise
+        logger.info("Ensured OpenSearch index: %s", index)
+
+    def ensure_cache_index(self) -> None:
+        """Create only the cache index when an approved cache operation needs it."""
+        if self.client.indices.exists(index=self.cache_index):
+            return
+        cache_body = self._knn_index_body(
+            extra_properties={
+                "question": {
+                    "type": "text",
+                    "fields": {"keyword": {"type": "keyword", "ignore_above": 4096}},
+                },
+                "cache_key": {"type": "keyword"},
+                "answer": {"type": "text"},
+                "sources": {"type": "object", "enabled": True},
+                "created_at": {"type": "date"},
+            }
+        )
+        try:
+            self._ensure_index(self.cache_index, cache_body)
+        except Exception:
+            raise

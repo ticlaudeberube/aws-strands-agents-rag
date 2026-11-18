@@ -43,6 +43,8 @@ import os
 import time
 import traceback
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Literal
 
 from src.agents.history import drop_refused_turns
@@ -243,7 +245,31 @@ def should_persist_turn(tier_used: str) -> bool:
     return tier_used not in REFUSED_TIERS
 
 
-def _load_history(ddb: DynamoDBClient, session_id: str) -> list[dict]:
+def _remaining_time_ms(context: Any) -> int | None:
+    """Return Lambda's remaining time, or None for local/test contexts."""
+    getter = getattr(context, "get_remaining_time_in_millis", None)
+    if not callable(getter):
+        return None
+    try:
+        return max(0, int(getter()))
+    except (TypeError, ValueError):
+        return None
+
+
+def _persistence_allowed(context: Any, settings: Settings) -> bool:
+    """Avoid starting a session write when little invocation time remains."""
+    remaining_ms = _remaining_time_ms(context)
+    if remaining_ms is None:
+        return True
+    reserve_ms = getattr(settings, "dynamodb_persistence_min_remaining_ms", 5000)
+    return remaining_ms > reserve_ms
+
+
+def _load_history(
+    ddb: DynamoDBClient,
+    session_id: str,
+    on_error: Any | None = None,
+) -> list[dict]:
     """Load conversation history, degrading to empty on a read failure.
 
     Per the error-handling table: a DynamoDB session read failure logs a warning
@@ -252,10 +278,9 @@ def _load_history(ddb: DynamoDBClient, session_id: str) -> list[dict]:
     try:
         return drop_refused_turns(ddb.load_history(session_id))
     except SessionReadError:
-        logger.warning(
-            "Proceeding with empty history after DynamoDB read failure (session %s).",
-            session_id,
-        )
+        if callable(on_error):
+            on_error()
+        logger.warning("Proceeding with empty history after DynamoDB read failure.")
         return []
 
 
@@ -294,6 +319,80 @@ class _xray_subsegment:
         return False  # never suppress exceptions
 
 
+def _graph_vector_store(graph: dict[str, Any]) -> Any:
+    """Return the vector store from the production graph contract.
+
+    ``create_rag_graph`` exposes shared backends under ``backends``. The direct
+    fallback keeps older injected test graphs compatible without making the
+    route depend on an implementation detail of the graph factory.
+    """
+    backends = graph.get("backends")
+    if isinstance(backends, dict) and backends.get("vector_store") is not None:
+        return backends["vector_store"]
+    return graph.get("vector_store")
+
+
+def _cached_questions_response(settings: Settings, limit: int = 100) -> dict:
+    """List bounded, deduplicated cache question metadata only."""
+    graph = _get_graph(settings)
+    vector_store = _graph_vector_store(graph)
+    if vector_store is None or not hasattr(vector_store, "list_cached_questions"):
+        raise RuntimeError("Serverless cache backend is unavailable.")
+
+    questions: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in vector_store.list_cached_questions(limit):
+        if not isinstance(item, dict):
+            continue
+        question = item.get("question")
+        if not isinstance(question, str) or not question.strip() or question in seen:
+            continue
+        seen.add(question)
+        item_id = item.get("id")
+        questions.append(
+            {
+                "id": "" if item_id is None else str(item_id),
+                "question": question,
+            }
+        )
+    return _response(200, {"questions": questions})
+
+
+class _StageTimings:
+    """Collect numeric stage durations and names of failed stages only."""
+
+    def __init__(self) -> None:
+        self.timings_ms: dict[str, float] = {}
+        self.errors: set[str] = set()
+
+    def record(self, name: str, elapsed_ms: float, failed: bool = False) -> None:
+        """Record a duration and optional failure without retaining payloads."""
+        if name not in cw.SAFE_STAGE_NAMES:
+            return
+        self.timings_ms[name] = self.timings_ms.get(name, 0.0) + max(0.0, float(elapsed_ms))
+        if failed:
+            self.errors.add(name)
+
+    def record_error(self, name: str) -> None:
+        """Mark a handled failure for a known stage."""
+        if name in cw.SAFE_STAGE_NAMES:
+            self.errors.add(name)
+
+
+@contextmanager
+def _measure_stage(timings: _StageTimings, name: str) -> Iterator[None]:
+    """Measure a handler stage and mark it if it raises."""
+    started = time.perf_counter()
+    failed = False
+    try:
+        yield
+    except Exception:
+        failed = True
+        raise
+    finally:
+        timings.record(name, (time.perf_counter() - started) * 1000, failed)
+
+
 # ---------------------------------------------------------------------------
 # Lambda entry-point
 # ---------------------------------------------------------------------------
@@ -310,7 +409,15 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
 
     start_time = time.time()
     settings = get_settings()
+    resource_path = event.get("requestContext", {}).get("resourcePath") or event.get("path") or ""
+    if event.get("httpMethod") == "GET" and resource_path == "/cache/questions":
+        try:
+            return _cached_questions_response(settings)
+        except Exception:  # noqa: BLE001 - sanitized route error
+            logger.error("Cache question listing failed", exc_info=True)
+            return _error(500, ERR_INTERNAL, "Cached questions are temporarily unavailable.")
     metrics = cw.MetricsEmitter(settings)
+    stage_timings = _StageTimings()
 
     request_id = _extract_request_id(event, context)
     session_id = "unknown"
@@ -321,7 +428,8 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
     try:
         # ---- 10.1: parse + validate BEFORE invoking any agent node --------
         try:
-            request = _parse_request(event)
+            with _measure_stage(stage_timings, "validation"):
+                request = _parse_request(event)
         except _ValidationError as ve:
             # 400s are an expected client-error outcome, not an unhandled error:
             # log at warning level and return the structured 400 envelope.
@@ -336,9 +444,13 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
 
         # ---- 10.3: load session history (graceful degradation) -----------
         ddb = _get_ddb_client(settings)
-        with _xray_subsegment("dynamodb_load_history"):
-            history = _load_history(ddb, session_id)
-        logger.info("Loaded %d history turn(s) for session %s", len(history), session_id)
+        with _measure_stage(stage_timings, "dynamodb_history"):
+            with _xray_subsegment("dynamodb_load_history"):
+                history = _load_history(
+                    ddb,
+                    session_id,
+                    on_error=lambda: stage_timings.record_error("dynamodb_history"),
+                )
 
         # ---- 10.3: build graph + invoke shared route ---------------------
         graph = _get_graph(settings)
@@ -347,22 +459,23 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
             raise RuntimeError("Serverless graph is missing the shared_route entry.")
 
         try:
-            with _xray_subsegment("rag_route"):
-                routing_result = shared_route(
-                    question,
-                    top_k=top_k,
-                    force_web_search=force_web_search,
-                    metric_emitter=metrics.emit_named,
-                    history=history,
-                )
-        except Exception as exc:  # noqa: BLE001 - mapped to LLM_ERROR below
+            with _measure_stage(stage_timings, "graph_rag"):
+                with _xray_subsegment("rag_route"):
+                    routing_result = shared_route(
+                        question,
+                        top_k=top_k,
+                        force_web_search=force_web_search,
+                        metric_emitter=metrics.emit_named,
+                        timing_recorder=stage_timings.record,
+                        history=history,
+                    )
+        except Exception:  # noqa: BLE001 - mapped to LLM_ERROR below
             # A failure inside generation/retrieval is reported as LLM_ERROR per
             # the error-handling table ("Bedrock model error → HTTP 500,
             # error_code: LLM_ERROR").
-            error_code = ERR_LLM
-            metrics.record_error()
-            logger.error("RAG routing failed:\n%s", traceback.format_exc())
-            return _error(500, ERR_LLM, f"LLM/RAG processing error: {exc}")
+            stage_timings.record_error("graph_rag")
+            logger.error("RAG routing failed", exc_info=True)
+            return _error(500, ERR_LLM, "LLM/RAG processing is temporarily unavailable.")
 
         tier_used = routing_result.tier_used
         cache_hit = routing_result.cache_hit
@@ -374,19 +487,22 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
             metrics.record_websearch()
 
         # ---- 10.3: persist Q/A pair (graceful degradation on write) ------
-        with _xray_subsegment("dynamodb_persist"):
-            try:
-                if should_persist_turn(tier_used):
-                    ddb.persist_turn(session_id, question, routing_result.answer)
-            except SessionWriteError:
-                # Write failure → log error, emit errors/total, still return the
-                # answer (error-handling table).
-                error_code = error_code or None
-                metrics.record_error()
-                logger.error(
-                    "Session persistence failed for %s; returning answer anyway.",
-                    session_id,
-                )
+        with _measure_stage(stage_timings, "dynamodb_persistence"):
+            with _xray_subsegment("dynamodb_persist"):
+                try:
+                    if should_persist_turn(tier_used):
+                        if _persistence_allowed(context, settings):
+                            ddb.persist_turn(session_id, question, routing_result.answer)
+                        else:
+                            stage_timings.record_error("dynamodb_persistence")
+                            metrics.record_error()
+                            logger.warning("Session persistence skipped near Lambda deadline.")
+                except SessionWriteError:
+                    # Write failure → log error, emit errors/total, still return the
+                    # answer (error-handling table).
+                    stage_timings.record_error("dynamodb_persistence")
+                    metrics.record_error()
+                    logger.error("Session persistence failed; returning answer anyway.")
 
         latency_ms = (time.time() - start_time) * 1000
         body = {
@@ -401,18 +517,22 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
         }
         return _response(200, body)
 
-    except Exception as exc:  # noqa: BLE001 - 10.5: catch-all unhandled error
+    except Exception:  # noqa: BLE001 - 10.5: catch-all unhandled error
         # Full stack trace + errors/total metric + structured HTTP 500
         # (Req 1.5, 6.6, Property 3).
         error_code = ERR_INTERNAL
         metrics.record_error()
-        logger.error("Unhandled exception in lambda_handler:\n%s", traceback.format_exc())
-        return _error(500, ERR_INTERNAL, f"Internal server error: {exc}")
+        logger.error("Unhandled exception in lambda_handler", exc_info=True)
+        return _error(500, ERR_INTERNAL, "Internal server error.")
 
     finally:
         # ---- 10.7: structured log + metric flush (always) ----------------
         latency_ms = (time.time() - start_time) * 1000
         try:
+            for stage_name, elapsed_ms in stage_timings.timings_ms.items():
+                metrics.record_stage_timing(stage_name, elapsed_ms)
+            for stage_name in stage_timings.errors:
+                metrics.record_stage_error(stage_name)
             cw.emit_structured_log(
                 request_id=request_id,
                 session_id=session_id,
@@ -421,8 +541,10 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
                 cache_hit=cache_hit,
                 cold_start=cold_start,
                 error_code=error_code,
+                stage_timings_ms=stage_timings.timings_ms,
+                stage_errors=stage_timings.errors,
             )
-            metrics.flush()
+            metrics.flush(publish_cloudwatch=False)
         except Exception:  # noqa: BLE001 - observability must never break handling
             logger.debug("Observability emit failed:\n%s", traceback.format_exc())
 

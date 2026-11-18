@@ -325,6 +325,34 @@ class Settings(BaseSettings):
         validation_alias="DYNAMODB_SESSION_TABLE",
         description="DynamoDB table storing conversation history (TTL 24h).",
     )
+    dynamodb_connect_timeout_seconds: int = Field(
+        default=2,
+        ge=1,
+        le=10,
+        validation_alias="DYNAMODB_CONNECT_TIMEOUT_SECONDS",
+        description="DynamoDB connection timeout for Lambda session persistence.",
+    )
+    dynamodb_read_timeout_seconds: int = Field(
+        default=3,
+        ge=1,
+        le=10,
+        validation_alias="DYNAMODB_READ_TIMEOUT_SECONDS",
+        description="DynamoDB response timeout for Lambda session persistence.",
+    )
+    dynamodb_max_attempts: int = Field(
+        default=2,
+        ge=1,
+        le=4,
+        validation_alias="DYNAMODB_MAX_ATTEMPTS",
+        description="Total DynamoDB attempts, including the initial request.",
+    )
+    dynamodb_persistence_min_remaining_ms: int = Field(
+        default=5000,
+        ge=0,
+        le=30000,
+        validation_alias="DYNAMODB_PERSISTENCE_MIN_REMAINING_MS",
+        description="Skip session persistence below this Lambda time remaining.",
+    )
     dynamodb_analytics_table: str | None = Field(
         default=None,
         validation_alias="DYNAMODB_ANALYTICS_TABLE",
@@ -338,6 +366,11 @@ class Settings(BaseSettings):
             "(serverless only). Read once at cold start; each row overrides the "
             "matching settings.py default. Unset → settings.py values are used."
         ),
+    )
+    dynamodb_chunk_manifest_table: str | None = Field(
+        default=None,
+        validation_alias="DYNAMODB_CHUNK_MANIFEST_TABLE",
+        description="DynamoDB table storing logical chunk leases and completion state.",
     )
 
     # Secrets Manager (secret identifiers resolved at Lambda cold start)

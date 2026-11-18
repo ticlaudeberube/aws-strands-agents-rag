@@ -37,12 +37,12 @@ from src.agents.node_config import NodeConfigManager
 from src.agents.node_metrics import GraphMetrics, NodeMetrics
 from src.agents.topic_scope import OUT_OF_SCOPE_ANSWER
 from src.config import Settings
-from src.tools.log_utils import describe_text
 from src.tools import (
     InMemoryCache,
     OllamaClient,
     WebSearchClient,
 )
+from src.tools.log_utils import describe_text
 
 logger = logging.getLogger(__name__)
 
@@ -558,6 +558,7 @@ def create_rag_graph(
         temperature: float | None = None,
         max_tokens: int | None = None,
         metric_emitter: Any | None = None,
+        timing_recorder: Any | None = None,
         history: list[dict] | None = None,
     ) -> rag_routing.RoutingResult:
         """Route a validated query through the shared Cache → KB → Web pipeline.
@@ -567,7 +568,23 @@ def create_rag_graph(
         ``history`` (optional prior turns) is forwarded so generation has
         multi-turn conversational context.
         """
-        block = guardrails.screen_security(question)
+        guardrail_started = time.perf_counter()
+        guardrail_failed = False
+        try:
+            block = guardrails.screen_security(question)
+        except Exception:
+            guardrail_failed = True
+            raise
+        finally:
+            if timing_recorder is not None:
+                try:
+                    timing_recorder(
+                        "guardrail",
+                        (time.perf_counter() - guardrail_started) * 1000,
+                        guardrail_failed,
+                    )
+                except Exception:
+                    pass
         if block is not None:
             logger.info("[GUARDRAIL] Rejected query before RAG routing: tier=%s", block.tier)
             return rag_routing.RoutingResult(
@@ -596,6 +613,7 @@ def create_rag_graph(
             temperature=(temperature if temperature is not None else settings.ollama_temperature),
             max_tokens=max_tokens,
             metric_emitter=metric_emitter,
+            timing_recorder=timing_recorder,
             history=history,
             scope_gate=scope_gate.allows,
             join_turns=settings.followup_user_turns,

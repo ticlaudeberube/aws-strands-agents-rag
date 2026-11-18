@@ -31,6 +31,7 @@ import logging
 import math
 import os
 import time
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -52,6 +53,7 @@ __all__ = [
     "ANSWER_LOW_GROUNDING",
     "ANSWER_LOW_CONFIDENCE",
     "ANSWER_GUARDRAIL_BLOCKED",
+    "SAFE_STAGE_NAMES",
 ]
 
 # ---- Metric names (design "CloudWatch Metric Dimensions") ----------------- #
@@ -69,7 +71,21 @@ ANSWER_LOW_CONFIDENCE = "answer/low_confidence"
 # Bedrock OUTPUT Guardrail blocked the generated answer.
 ANSWER_GUARDRAIL_BLOCKED = "answer/guardrail_blocked"
 
-# Units keyed by metric name so EMF + put_metric_data agree.
+# Stage names are a fixed allow-list so timing/error fields cannot become a
+# vehicle for request text, backend details, or arbitrary log keys.
+SAFE_STAGE_NAMES = frozenset(
+    {
+        "validation",
+        "dynamodb_history",
+        "graph_rag",
+        "dynamodb_persistence",
+        "bedrock",
+        "guardrail",
+        "redis",
+        "opensearch",
+    }
+)
+
 _METRIC_UNITS = {
     CACHE_HIT_RATE: "Percent",
     CACHE_MISS_RATE: "Percent",
@@ -107,32 +123,56 @@ def emit_structured_log(
     cache_hit: bool,
     cold_start: bool = False,
     error_code: str | None = None,
+    stage_timings_ms: Mapping[str, float] | None = None,
+    stage_errors: Iterable[str] | None = None,
     extra: dict | None = None,
     logger_: logging.Logger | None = None,
 ) -> dict:
-    """Emit a structured JSON log entry and return the entry dict.
+    """Emit a sanitized JSON log entry and return the entry dict.
 
-    Guarantees the required observability fields are present and non-null
-    (Property 32 / Req 12.1, 12.5): ``request_id``, ``session_id``,
-    ``tier_used``, ``latency_ms``, ``cache_hit``. ``error_code`` is included
-    only when applicable; ``cold_start=true`` is included only on cold start.
+    Timing and error fields use a fixed stage allow-list and numeric values only.
+    ``extra`` is retained for source compatibility but is intentionally ignored;
+    arbitrary fields could accidentally contain question text, answers, sources,
+    tokens, cookies, credentials, or authorization values.
     """
     entry: dict[str, Any] = {
         "request_id": request_id,
         "session_id": session_id,
         "tier_used": tier_used,
-        "latency_ms": int(round(latency_ms)),
+        "latency_ms": _finite_non_negative_ms(latency_ms),
         "cache_hit": bool(cache_hit),
     }
     if cold_start:
         entry["cold_start"] = True
     if error_code is not None:
         entry["error_code"] = error_code
-    if extra:
-        entry.update(extra)
 
-    (logger_ or logger).info(json.dumps(entry))
+    if stage_timings_ms:
+        entry["stage_timings_ms"] = {
+            name: _finite_non_negative_ms(value)
+            for name, value in stage_timings_ms.items()
+            if name in SAFE_STAGE_NAMES
+        }
+    if stage_errors:
+        entry["stage_errors"] = sorted({name for name in stage_errors if name in SAFE_STAGE_NAMES})
+
+    # ``extra`` must never be copied into a cloud log entry. It is deliberately
+    # referenced so callers do not mistake the retained compatibility argument
+    # for an extension point.
+    _ = extra
+    (logger_ or logger).info(json.dumps(entry, sort_keys=True))
     return entry
+
+
+def _finite_non_negative_ms(value: float) -> int:
+    """Return a safe integer millisecond value for logs and metrics."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0
+    if not math.isfinite(number) or number < 0:
+        return 0
+    return int(round(number))
 
 
 class MetricsEmitter:
@@ -166,6 +206,8 @@ class MetricsEmitter:
         self._errors = 0
         # name -> (value, unit) for ad-hoc counters (degradation metrics, etc.)
         self._counters: dict[str, float] = {}
+        self._stage_timings_ms: dict[str, float] = {}
+        self._stage_errors: dict[str, float] = {}
 
     # ------------------------------------------------------------------ #
     # boto3 client (lazy, optional)                                      #
@@ -219,15 +261,33 @@ class MetricsEmitter:
         """
         self.increment(name, 1.0)
 
+    def record_stage_timing(self, name: str, elapsed_ms: float) -> None:
+        """Record a sanitized duration for a known cloud dependency stage."""
+        if name not in SAFE_STAGE_NAMES:
+            return
+        value = _finite_non_negative_ms(elapsed_ms)
+        self._stage_timings_ms[name] = self._stage_timings_ms.get(name, 0.0) + value
+
+    def record_stage_error(self, name: str) -> None:
+        """Record a sanitized stage error without storing exception details."""
+        if name not in SAFE_STAGE_NAMES:
+            return
+        self._stage_errors[name] = self._stage_errors.get(name, 0.0) + 1.0
+
     # ------------------------------------------------------------------ #
     # Flush                                                              #
     # ------------------------------------------------------------------ #
-    def flush(self) -> list[dict]:
-        """Compute derived metrics and publish them. Returns the metric list."""
+    def flush(self, *, publish_cloudwatch: bool = True) -> list[dict]:
+        """Compute derived metrics and publish them. Returns the metric list.
+
+        ``publish_cloudwatch=False`` keeps a Lambda request from waiting on the
+        CloudWatch API; the EMF log remains the request-safe metric backstop.
+        """
         metrics = self._build_metric_data()
         if not metrics:
             return metrics
-        self._publish_put_metric_data(metrics)
+        if publish_cloudwatch:
+            self._publish_put_metric_data(metrics)
         self._publish_emf(metrics)
         return metrics
 
@@ -257,14 +317,19 @@ class MetricsEmitter:
         for name, value in self._counters.items():
             metrics.append(self._metric(name, value))
 
+        for name, value in self._stage_timings_ms.items():
+            metrics.append(self._metric(f"stage/{name}_ms", value, "Milliseconds"))
+        for name, value in self._stage_errors.items():
+            metrics.append(self._metric(f"errors/{name}", value, "Count"))
+
         return metrics
 
     @staticmethod
-    def _metric(name: str, value: float) -> dict:
+    def _metric(name: str, value: float, unit: str | None = None) -> dict:
         return {
             "MetricName": name,
             "Value": float(value),
-            "Unit": _METRIC_UNITS.get(name, "None"),
+            "Unit": unit or _METRIC_UNITS.get(name, "None"),
         }
 
     def _publish_put_metric_data(self, metrics: list[dict]) -> None:

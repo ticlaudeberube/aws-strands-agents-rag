@@ -162,3 +162,5 @@ document_loaders/milvus_docs/**
 # Agent task artifacts are local-only and must never be committed
 .agents/tasks/
 review.*
+infrastructure/terraform/tfplan
+.kiro/specs/**

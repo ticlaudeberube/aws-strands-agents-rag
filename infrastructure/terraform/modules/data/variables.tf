@@ -16,7 +16,7 @@ variable "redis_security_group_id" {
 }
 
 variable "aoss_vpc_endpoint_id" {
-  description = "VPC interface endpoint ID for OpenSearch Serverless (aoss), from networking. Used by the collection network policy so the collection is reachable only from inside the VPC (Requirement 4.5)."
+  description = "Supplied OpenSearch Serverless VPCE ID used by the temporary network policy."
   type        = string
 }
 
@@ -57,6 +57,13 @@ variable "thresholds_table_name" {
   type        = string
   default     = "thresholds"
 }
+
+variable "chunk_manifest_table_name" {
+  description = "Name of the DynamoDB logical chunk manifest and lease table."
+  type        = string
+  default     = "chunk-manifest"
+}
+
 
 # ---------------------------------------------------------------------------
 # ElastiCache Redis sizing (Requirement 3.3)

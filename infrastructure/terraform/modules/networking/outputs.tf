@@ -40,7 +40,7 @@ output "security_group_ids" {
 output "vpc_endpoint_ids" {
   description = "Map of VPC endpoint IDs."
   value = {
-    aoss            = aws_vpc_endpoint.aoss.id
+    aoss            = aws_opensearchserverless_vpc_endpoint.aoss.id
     bedrock_runtime = aws_vpc_endpoint.bedrock_runtime.id
     s3              = aws_vpc_endpoint.s3.id
     dynamodb        = aws_vpc_endpoint.dynamodb.id

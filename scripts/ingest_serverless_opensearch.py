@@ -40,6 +40,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import logging
 import sys
 from pathlib import Path
@@ -104,6 +105,11 @@ def assert_serverless_endpoint(endpoint: str | None) -> str:
     return host
 
 
+def _logical_chunk_key(title: str, source: str, chunk_index: int, text: str) -> str:
+    payload = f"{title}\0{source}\0{chunk_index}\0{text}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _load_documents(docs_dir: Path | None, pattern: str) -> list[dict[str, str]]:
     """Return ``[{title, text, source}]`` from a directory of text files, or demo docs."""
     if docs_dir is None:
@@ -137,6 +143,7 @@ def ingest(
     """
     from src.config.settings import get_settings
     from src.indexing.chunking import chunk_text
+    from src.indexing.indexing_handler import _is_retryable_opensearch_error
 
     s = settings or get_settings()
     assert_serverless_endpoint(s.opensearch_endpoint)
@@ -160,6 +167,12 @@ def ingest(
         chunks = chunk_text(doc["text"], max_tokens=max_tokens)
         for ci, chunk in enumerate(chunks):
             doc_id = f"{title or 'doc'}-{ci}"
+            source = doc.get("source", "serverless-ingest")
+            chunk_key = _logical_chunk_key(title, source, ci, chunk)
+            finder = getattr(opensearch, "find_by_chunk_key", None)
+            if finder is not None and finder(kb_index, chunk_key) is not None:
+                indexed += 1
+                continue
             try:
                 vector = bedrock.embed_text(chunk)
             except Exception as exc:
@@ -168,20 +181,34 @@ def ingest(
                 ) from exc
             metadata = {
                 "document_name": title,
-                "source": doc.get("source", "serverless-ingest"),
+                "source": source,
                 "chunk_index": ci,
+                "chunk_total": len(chunks),
+                "chunk_key": chunk_key,
                 "embedding_pipeline": EMBEDDING_PIPELINE,
             }
-            try:
-                opensearch.index_document(
-                    index=kb_index,
-                    doc_id=doc_id,
-                    vector=vector,
-                    text=chunk,
-                    metadata=metadata,
-                )
-            except Exception as exc:
-                raise RuntimeError(f"Indexing failed for chunk {doc_id}: {exc}") from exc
+            succeeded = False
+            last_exc: Exception | None = None
+            for attempt in range(2):
+                if attempt and finder is not None and finder(kb_index, chunk_key) is not None:
+                    succeeded = True
+                    break
+                try:
+                    opensearch.index_document(
+                        index=kb_index,
+                        doc_id=None,
+                        vector=vector,
+                        text=chunk,
+                        metadata=metadata,
+                    )
+                    succeeded = True
+                    break
+                except Exception as exc:  # noqa: BLE001 - classify bounded retries
+                    last_exc = exc
+                    if not _is_retryable_opensearch_error(exc):
+                        break
+            if not succeeded:
+                raise RuntimeError(f"Indexing failed for chunk {doc_id}: {last_exc}") from last_exc
             indexed += 1
 
     logger.info("Indexed %d chunk(s) into %s", indexed, kb_index)

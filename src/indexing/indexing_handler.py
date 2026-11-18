@@ -3,12 +3,15 @@
 Triggered by S3 ``ObjectCreated`` events on the ``/documents/`` prefix of the
 ``S3_Document_Bucket`` (design §6b). For each record the pipeline:
 
-1. Checks ``DynamoDB_Analytics_Table`` for ``(doc_key, etag)``. If an entry
-   exists the document is **skipped entirely** — no embedding calls, no
-   OpenSearch writes — and a CloudWatch info event ``indexing/document_skipped``
-   is logged (Requirement 9.4, idempotency). The skip is enforced *before* the
-   log event; if a re-index somehow occurred, ``indexing/skip_enforcement_failure``
-   is emitted as a defect metric.
+1. Checks ``DynamoDB_Analytics_Table`` for ``(doc_key, etag)``. Complete
+   current-format entries are **skipped entirely** — no embedding calls, no
+   OpenSearch writes — and a CloudWatch info event
+   ``indexing/document_skipped`` is logged (Requirement 9.4, idempotency).
+   Legacy entries without the current completion fields remain retryable so the
+   bounded reconciliation path can repair them through the manifest-protected
+   indexing flow. The skip is enforced *before* the log event; if a re-index
+   somehow occurred, ``indexing/skip_enforcement_failure`` is emitted as a
+   defect metric.
 2. Downloads the object from S3 and splits it into <= 400-token chunks using the
    shared :func:`src.indexing.chunking.chunk_text` (Requirement 9.2).
 3. Generates an embedding per chunk via :meth:`BedrockClient.embed_text`
@@ -38,8 +41,12 @@ AWS SDK installed. Local Mode is entirely unaffected by this module.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import re
+import time
+import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -60,6 +67,38 @@ METRIC_SKIP_ENFORCEMENT_FAILURE = "indexing/skip_enforcement_failure"
 
 # OpenSearch write is retried once on failure (design error table).
 _OPENSEARCH_WRITE_ATTEMPTS = 2
+_LEASE_SECONDS = 300
+_LEGACY_RECONCILIATION_MARKER = "legacy_reconciliation"
+
+
+def _is_retryable_opensearch_error(exc: Exception) -> bool:
+    """Return whether an OpenSearch failure can succeed on a bounded retry."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        response = getattr(exc, "error", None)
+        if isinstance(response, dict):
+            status = response.get("status")
+    if status is None:
+        match = re.search(r"\b([45]\d{2})\b", str(exc))
+        if match:
+            status = match.group(1)
+    try:
+        status_code = int(status) if status is not None else None
+    except (TypeError, ValueError):
+        status_code = None
+    if status_code is not None:
+        if status_code == 429 or status_code >= 500:
+            return True
+        if 400 <= status_code < 500:
+            return False
+    return True
+
+
+def _is_conditional_failure(exc: Exception) -> bool:
+    response = getattr(exc, "response", None)
+    if isinstance(response, dict):
+        return bool(response.get("Error", {}).get("Code") == "ConditionalCheckFailedException")
+    return "conditionalcheckfailed" in str(exc).lower()
 
 
 def _log_event(name: str, **fields: Any) -> None:
@@ -100,7 +139,12 @@ class IndexingPipeline:
 
         self.kb_index = self.settings.opensearch_kb_index
         self.analytics_table_name = self.settings.dynamodb_analytics_table
+        self.chunk_manifest_table_name = getattr(
+            self.settings, "dynamodb_chunk_manifest_table", None
+        )
         self.max_chunk_tokens = self.settings.max_chunk_length
+        self._lease_owner = uuid.uuid4().hex
+        self._indexes_ready = False
 
     # ------------------------------------------------------------------ #
     # Lazy AWS clients (serverless-only; never imported in Local Mode)   #
@@ -119,6 +163,11 @@ class IndexingPipeline:
             from src.tools.opensearch_client import OpenSearchClient  # noqa: PLC0415 (lazy)
 
             self._opensearch = OpenSearchClient(settings=self.settings)
+        if self._serverless and not self._indexes_ready:
+            # Index creation is idempotent and happens before any document write.
+            # The client tolerates concurrent creators and never replaces indexes.
+            self._opensearch.ensure_indexes()
+            self._indexes_ready = True
         return self._opensearch
 
     @property
@@ -162,15 +211,100 @@ class IndexingPipeline:
             self._dynamodb = boto3.resource("dynamodb", region_name=region)
         return self._dynamodb.Table(self.analytics_table_name)
 
-    # ------------------------------------------------------------------ #
-    # Idempotency (Requirement 9.4)                                      #
-    # ------------------------------------------------------------------ #
-    def _already_indexed(self, doc_key: str, etag: str) -> bool:
-        """Return True if ``(doc_key, etag)`` is already recorded in analytics.
+    @property
+    def _manifest_table(self) -> Any:
+        """Return the DynamoDB table that leases logical chunk writes."""
+        if not self.chunk_manifest_table_name:
+            raise RuntimeError(
+                "settings.dynamodb_chunk_manifest_table is not configured; cannot "
+                "lease serverless indexing chunks."
+            )
+        if self._dynamodb is None:
+            try:
+                import boto3  # noqa: PLC0415 - lazy serverless dependency
+            except ImportError as exc:  # pragma: no cover - env dependent
+                raise RuntimeError("boto3 is required for serverless indexing.") from exc
+            region = self.settings.aws_region or "us-east-1"
+            self._dynamodb = boto3.resource("dynamodb", region_name=region)
+        return self._dynamodb.Table(self.chunk_manifest_table_name)
 
-        A lookup failure is treated as "not indexed" (fail-open): we would rather
-        re-index than silently drop a document, and a duplicate index is itself
-        an upsert on ``doc_id``.
+    @property
+    def _serverless(self) -> bool:
+        return getattr(self.settings, "deployment_mode", "local") == "serverless"
+
+    def _chunk_key(self, doc_key: str, etag: str, chunk_index: int, text: str) -> str:
+        payload = f"{doc_key}\0{etag}\0{chunk_index}\0{text}".encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
+
+    def _find_existing_chunk(self, chunk_key: str) -> bool:
+        """Check AOSS before every insert to recover an ambiguous write."""
+        finder = getattr(self.opensearch, "find_by_chunk_key", None)
+        if finder is None:
+            return False
+        return finder(self.kb_index, chunk_key) is not None
+
+    def _claim_chunk(self, chunk_key: str, doc_key: str, etag: str, chunk_index: int) -> str:
+        """Conditionally acquire a lease, returning acquired/completed/leased."""
+        table = self._manifest_table
+        now = int(time.time())
+        item = {
+            "chunk_key": chunk_key,
+            "doc_key": doc_key,
+            "etag": etag,
+            "chunk_index": chunk_index,
+            "status": "processing",
+            "lease_owner": self._lease_owner,
+            "lease_expires_at": now + _LEASE_SECONDS,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        try:
+            table.put_item(
+                Item=item,
+                ConditionExpression=(
+                    "attribute_not_exists(chunk_key) OR #status = :retryable "
+                    "OR (#status = :processing AND lease_expires_at < :now)"
+                ),
+                ExpressionAttributeNames={"#status": "status"},
+                ExpressionAttributeValues={
+                    ":now": now,
+                    ":processing": "processing",
+                    ":retryable": "retryable",
+                },
+            )
+            return "acquired"
+        except Exception as exc:  # noqa: BLE001 - conditional races are expected
+            if not _is_conditional_failure(exc):
+                raise
+            current = table.get_item(Key={"chunk_key": chunk_key}).get("Item", {})
+            if current.get("status") == "completed":
+                return "completed"
+            if int(current.get("lease_expires_at", 0)) > now:
+                return "leased"
+            return "leased"
+
+    def _mark_chunk(self, chunk_key: str, status: str) -> None:
+        """Record completion or retryability only for the current lease owner."""
+        self._manifest_table.update_item(
+            Key={"chunk_key": chunk_key},
+            UpdateExpression="SET #status = :status, updated_at = :updated_at",
+            ConditionExpression="#status = :processing AND lease_owner = :owner",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":status": status,
+                ":updated_at": datetime.now(timezone.utc).isoformat(),
+                ":processing": "processing",
+                ":owner": self._lease_owner,
+            },
+        )
+
+    def _already_indexed(
+        self, doc_key: str, etag: str, *, allow_legacy_reconciliation: bool = False
+    ) -> bool:
+        """Return True when a current-format analytics row is complete.
+
+        Legacy rows remain skipped for ordinary S3 deliveries. The explicit
+        reconciliation event contract opts them into the manifest-protected
+        repair flow.
         """
         try:
             response = self._analytics_table.get_item(Key={"doc_key": doc_key, "etag": etag})
@@ -182,7 +316,24 @@ class IndexingPipeline:
                 exc,
             )
             return False
-        return bool(response.get("Item"))
+        item = response.get("Item")
+        if not item:
+            return False
+        # Legacy rows require the explicit reconciliation event contract. Normal
+        # S3 deliveries preserve the historical skip behavior.
+        if any(
+            field not in item or item[field] is None
+            for field in ("status", "chunk_count", "chunk_total")
+        ):
+            return not allow_legacy_reconciliation
+        try:
+            chunk_count = int(item["chunk_count"])
+            chunk_total = int(item["chunk_total"])
+        except (TypeError, ValueError):
+            return False
+        return item.get("status") == "completed" and (
+            chunk_total == 0 or chunk_count == chunk_total
+        )
 
     # ------------------------------------------------------------------ #
     # S3 download + chunking (Requirement 9.2)                           #
@@ -202,17 +353,25 @@ class IndexingPipeline:
         self,
         *,
         doc_key: str,
+        etag: str,
         s3_uri: str,
         chunk_index: int,
         chunk_total: int,
         text: str,
     ) -> bool:
-        """Embed and index a single chunk. Returns True if it was indexed.
+        """Embed and index one chunk with AOSS-safe idempotency."""
+        chunk_key = self._chunk_key(doc_key, etag, chunk_index, text)
+        if self._serverless:
+            lease = self._claim_chunk(chunk_key, doc_key, etag, chunk_index)
+            if lease in {"completed", "leased"}:
+                return lease == "completed"
+            if self._find_existing_chunk(chunk_key):
+                try:
+                    self._mark_chunk(chunk_key, "completed")
+                except Exception as exc:  # noqa: BLE001 - manifest is repairable
+                    logger.warning("Chunk manifest update failed: %s", type(exc).__name__)
+                return True
 
-        Applies the design error policy: an embedding failure skips the chunk; an
-        OpenSearch write failure is retried once before the chunk is skipped.
-        """
-        # 1. Embedding (failure → log + skip chunk + continue).
         try:
             vector = self.bedrock.embed_text(text)
         except Exception as exc:  # noqa: BLE001
@@ -223,6 +382,11 @@ class IndexingPipeline:
                 chunk_total,
                 exc,
             )
+            if self._serverless:
+                try:
+                    self._mark_chunk(chunk_key, "retryable")
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Chunk manifest update failed: %s", type(exc).__name__)
             return False
 
         source_name = doc_key.rsplit("/", 1)[-1]
@@ -232,22 +396,42 @@ class IndexingPipeline:
             "s3_uri": s3_uri,
             "chunk_index": chunk_index,
             "chunk_total": chunk_total,
+            "chunk_key": chunk_key,
         }
-
-        # 2. OpenSearch write (failure → log + retry once → skip chunk).
+        logical_id = None if self._serverless else doc_id
         last_exc: Exception | None = None
         for attempt in range(1, _OPENSEARCH_WRITE_ATTEMPTS + 1):
+            if self._serverless and attempt > 1:
+                try:
+                    if self._find_existing_chunk(chunk_key):
+                        self._mark_chunk(chunk_key, "completed")
+                        return True
+                except Exception as exc:  # noqa: BLE001 - retry the lookup
+                    last_exc = exc
             try:
                 self.opensearch.index_document(
                     index=self.kb_index,
-                    doc_id=doc_id,
+                    doc_id=logical_id,
                     vector=vector,
                     text=text,
                     metadata=metadata,
                 )
+                if self._serverless:
+                    try:
+                        self._mark_chunk(chunk_key, "completed")
+                    except Exception as exc:  # noqa: BLE001 - AOSS remains discoverable
+                        logger.warning("Chunk manifest update failed: %s", type(exc).__name__)
                 return True
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
+                if self._serverless:
+                    # A lost response may follow a successful AOSS insert.
+                    try:
+                        if self._find_existing_chunk(chunk_key):
+                            self._mark_chunk(chunk_key, "completed")
+                            return True
+                    except Exception:
+                        pass
                 logger.error(
                     "OpenSearch write failed for %s (attempt %d/%d): %s",
                     doc_id,
@@ -255,7 +439,14 @@ class IndexingPipeline:
                     _OPENSEARCH_WRITE_ATTEMPTS,
                     exc,
                 )
-        logger.error("Skipping chunk %s after repeated OpenSearch failures: %s", doc_id, last_exc)
+                if not _is_retryable_opensearch_error(exc):
+                    break
+        if self._serverless:
+            try:
+                self._mark_chunk(chunk_key, "retryable")
+            except Exception as exc:  # noqa: BLE001 - preserve retryability in analytics
+                logger.warning("Chunk manifest update failed: %s", type(exc).__name__)
+        logger.error("Skipping chunk %s after OpenSearch failure: %s", doc_id, last_exc)
         return False
 
     # ------------------------------------------------------------------ #
@@ -268,6 +459,7 @@ class IndexingPipeline:
         etag: str,
         s3_uri: str,
         chunk_count: int,
+        chunk_total: int,
     ) -> None:
         """Write the audit record. A failure is logged but never raised."""
         item = {
@@ -275,6 +467,9 @@ class IndexingPipeline:
             "etag": etag,
             "s3_uri": s3_uri,
             "chunk_count": chunk_count,
+            "chunk_total": chunk_total,
+            "status": "completed" if chunk_count == chunk_total else "incomplete",
+            "retryable": chunk_count != chunk_total,
             "indexed_at": datetime.now(timezone.utc).isoformat(),
         }
         try:
@@ -287,13 +482,22 @@ class IndexingPipeline:
     # ------------------------------------------------------------------ #
     # Per-document orchestration                                         #
     # ------------------------------------------------------------------ #
-    def process_document(self, bucket: str, key: str, etag: str) -> dict[str, Any]:
+    def process_document(
+        self,
+        bucket: str,
+        key: str,
+        etag: str,
+        *,
+        allow_legacy_reconciliation: bool = False,
+    ) -> dict[str, Any]:
         """Process one S3 object end-to-end. Returns a small result summary."""
         s3_uri = f"s3://{bucket}/{key}"
 
         # Step 1: idempotency check — MUST be enforced before anything else and
         # before the skip log event (Requirement 9.4).
-        if self._already_indexed(key, etag):
+        if self._already_indexed(
+            key, etag, allow_legacy_reconciliation=allow_legacy_reconciliation
+        ):
             indexed_during_skip = False
             # Defensive invariant: nothing below this branch may index. If a
             # future change ever re-indexes on the skip path, this flag flips and
@@ -316,7 +520,9 @@ class IndexingPipeline:
         if chunk_total == 0:
             logger.info("Document %s produced no chunks; nothing to index.", s3_uri)
             # Still record the (empty) document so re-delivery is idempotent.
-            self._record_analytics(doc_key=key, etag=etag, s3_uri=s3_uri, chunk_count=0)
+            self._record_analytics(
+                doc_key=key, etag=etag, s3_uri=s3_uri, chunk_count=0, chunk_total=0
+            )
             return {"status": "empty", "doc_key": key, "s3_uri": s3_uri, "chunk_count": 0}
 
         # Steps 3 + 4: embed and index each chunk (per-chunk error isolation).
@@ -324,6 +530,7 @@ class IndexingPipeline:
         for idx, chunk in enumerate(chunks):
             if self._index_chunk(
                 doc_key=key,
+                etag=etag,
                 s3_uri=s3_uri,
                 chunk_index=idx,
                 chunk_total=chunk_total,
@@ -333,7 +540,9 @@ class IndexingPipeline:
 
         # Step 5: record analytics (best-effort). ``chunk_count`` reflects the
         # chunks successfully indexed into the KB.
-        self._record_analytics(doc_key=key, etag=etag, s3_uri=s3_uri, chunk_count=indexed)
+        self._record_analytics(
+            doc_key=key, etag=etag, s3_uri=s3_uri, chunk_count=indexed, chunk_total=chunk_total
+        )
 
         logger.info(
             "Indexed %d/%d chunks for %s into %s",
@@ -357,10 +566,16 @@ def process_document(
     etag: str,
     *,
     pipeline: IndexingPipeline | None = None,
+    allow_legacy_reconciliation: bool = False,
 ) -> dict[str, Any]:
     """Module-level convenience wrapper around :meth:`IndexingPipeline.process_document`."""
     pipeline = pipeline or IndexingPipeline()
-    return pipeline.process_document(bucket, key, etag)
+    return pipeline.process_document(
+        bucket,
+        key,
+        etag,
+        allow_legacy_reconciliation=allow_legacy_reconciliation,
+    )
 
 
 def lambda_handler(event: dict, context: Any = None) -> dict[str, Any]:  # noqa: ARG001
@@ -371,6 +586,7 @@ def lambda_handler(event: dict, context: Any = None) -> dict[str, Any]:  # noqa:
     per-record results.
     """
     pipeline = IndexingPipeline()
+    allow_legacy_reconciliation = event.get(_LEGACY_RECONCILIATION_MARKER) is True
     results: list[dict[str, Any]] = []
 
     for record in event.get("Records", []):
@@ -385,7 +601,14 @@ def lambda_handler(event: dict, context: Any = None) -> dict[str, Any]:  # noqa:
             continue
 
         try:
-            results.append(pipeline.process_document(bucket, key, etag))
+            results.append(
+                pipeline.process_document(
+                    bucket,
+                    key,
+                    etag,
+                    allow_legacy_reconciliation=allow_legacy_reconciliation,
+                )
+            )
         except Exception as exc:  # noqa: BLE001 - isolate per-record failures
             logger.exception("Failed to process s3://%s/%s: %s", bucket, key, exc)
             results.append({"status": "error", "doc_key": key, "error": str(exc)})

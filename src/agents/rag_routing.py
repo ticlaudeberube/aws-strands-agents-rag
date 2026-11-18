@@ -54,6 +54,7 @@ from __future__ import annotations
 import functools
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -549,8 +550,8 @@ def _emit(
     if metric_emitter is not None:
         try:
             metric_emitter(metric)
-        except Exception as exc:  # noqa: BLE001 - metric emission must never break routing
-            logger.warning("[ROUTING] metric_emitter failed for %s: %s", metric, exc)
+        except Exception:  # noqa: BLE001 - metric emission must never break routing
+            logger.warning("[ROUTING] metric_emitter failed for %s", metric)
 
 
 def _cache_available(cache: Any) -> bool:
@@ -584,8 +585,8 @@ def _run_web_search(
 
     try:
         results, status = web_search.search(query=question, max_results=max_results)
-    except Exception as exc:  # noqa: BLE001 - degrade gracefully (Req 10.3)
-        logger.warning("[ROUTING] Web search failed: %s", exc)
+    except Exception:  # noqa: BLE001 - degrade gracefully (Req 10.3)
+        logger.warning("[ROUTING] Web search failed")
         return [], True
 
     if status != "success" or not results:
@@ -667,6 +668,58 @@ def _scope_rejection(result_metrics: RoutingResult) -> RoutingResult:
     )
 
 
+class _TimedBackend:
+    """Measure backend calls without copying arguments into logs."""
+
+    def __init__(
+        self,
+        backend: Any,
+        component: str,
+        recorder: Callable[[str, float, bool], None],
+    ) -> None:
+        self._backend = backend
+        self._component = component
+        self._recorder = recorder
+
+    def __getattr__(self, name: str) -> Any:
+        attribute = getattr(self._backend, name)
+        if not callable(attribute):
+            return attribute
+
+        def timed_call(*args: Any, **kwargs: Any) -> Any:
+            started = time.perf_counter()
+            failed = False
+            try:
+                return attribute(*args, **kwargs)
+            except Exception:
+                failed = True
+                raise
+            finally:
+                stage = self._component
+                if self._component == "bedrock" and (
+                    "guardrail" in name.lower() or name == "screen_input"
+                ):
+                    stage = "guardrail"
+                try:
+                    self._recorder(stage, (time.perf_counter() - started) * 1000, failed)
+                except Exception:
+                    # Observability must never change the routing contract.
+                    pass
+
+        return timed_call
+
+
+def _timed_backend(
+    backend: Any,
+    component: str,
+    recorder: Callable[[str, float, bool], None] | None,
+) -> Any:
+    """Wrap an optional backend for sanitized duration/error callbacks."""
+    if backend is None or recorder is None:
+        return backend
+    return _TimedBackend(backend, component, recorder)
+
+
 def _guardrail_block_boundary(func: Callable[..., RoutingResult]) -> Callable[..., RoutingResult]:
     """Turn an OUTPUT Guardrail block into a refusal result.
 
@@ -684,8 +737,8 @@ def _guardrail_block_boundary(func: Callable[..., RoutingResult]) -> Callable[..
             if callable(emitter):
                 try:
                     emitter(ANSWER_GUARDRAIL_BLOCKED)
-                except Exception as exc:  # noqa: BLE001 - metrics must never break routing
-                    logger.warning("[ROUTING] metric_emitter failed: %s", exc)
+                except Exception:  # noqa: BLE001 - metrics must never break routing
+                    logger.warning("[ROUTING] metric_emitter failed")
             return RoutingResult(
                 answer=blocked.message,
                 tier_used="guardrail",
@@ -718,6 +771,7 @@ def route_rag_query(
     temperature: float = 0.3,
     max_tokens: int | None = None,
     metric_emitter: Callable[[str], None] | None = None,
+    timing_recorder: Callable[[str, float, bool], None] | None = None,
     history: list[dict] | None = None,
     scope_gate: Callable[[str, list[float] | None, list[dict] | None], bool] | None = None,
     join_turns: int = FALLBACK_USER_TURNS,
@@ -760,6 +814,8 @@ def route_rag_query(
         temperature: LLM sampling temperature for generation.
         max_tokens: Optional max-token cap for generation.
         metric_emitter: Optional callback invoked with each warning-metric name.
+        timing_recorder: Optional callback receiving ``(stage, milliseconds,
+            failed)`` for backend calls. It receives no request or response data.
         scope_gate: Optional ``(question, query_vector_or_None, history) -> in_scope``.
             Called after the query is embedded, so the vector is reused when there
             is no prior turn. On the force-web path it is called with ``None``.
@@ -774,6 +830,14 @@ def route_rag_query(
     Returns:
         A :class:`RoutingResult` describing the chosen tier and the answer.
     """
+    # Wrap only the injected backend methods. Arguments and return values stay
+    # out of telemetry, while Bedrock/Guardrail, Redis, and OpenSearch calls get
+    # numeric duration and failure signals when cloud instrumentation is enabled.
+    llm = _timed_backend(llm, "bedrock", timing_recorder)
+    vector_store = _timed_backend(vector_store, "opensearch", timing_recorder)
+    cache = _timed_backend(cache, "redis", timing_recorder)
+    semantic_cache = _timed_backend(semantic_cache, "opensearch", timing_recorder)
+
     result_metrics: RoutingResult = RoutingResult(answer="")  # scratch for early metrics
 
     # Bedrock screens the raw user query before cache lookup, so a semantic
@@ -1120,8 +1184,8 @@ def _get_query_embedding(
     if not bypass_cache and redis_available and cache_key is not None:
         try:
             cached = cache.get_embedding(cache_key)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[ROUTING] L2 get_embedding failed: %s", exc)
+        except Exception:  # noqa: BLE001
+            logger.warning("[ROUTING] L2 get_embedding failed")
             cached = None
             redis_available = False
         if cached:
@@ -1133,8 +1197,8 @@ def _get_query_embedding(
     if not bypass_cache and redis_available and cache_key is not None:
         try:
             cache.set_embedding(cache_key, vector)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[ROUTING] L2 set_embedding failed: %s", exc)
+        except Exception:  # noqa: BLE001
+            logger.warning("[ROUTING] L2 set_embedding failed")
             redis_available = False
 
     return vector, _cache_available(cache) and redis_available
@@ -1161,8 +1225,8 @@ def _check_semantic_cache(
 
     try:
         entry = _call_search_semantic_cache(semantic_cache, question, query_vector, threshold)
-    except Exception as exc:  # noqa: BLE001 - Req 3.7 graceful degradation
-        logger.warning("[ROUTING] Layer 4 semantic cache unavailable: %s", exc)
+    except Exception:  # noqa: BLE001 - Req 3.7 graceful degradation
+        logger.warning("[ROUTING] Layer 4 semantic cache unavailable")
         _emit(CACHE_OPENSEARCH_UNAVAILABLE, result, metric_emitter)
         return None
 
@@ -1218,8 +1282,8 @@ def _kb_search(
     if not bypass_cache and _cache_available(cache) and search_key is not None:
         try:
             cached = cache.get_search_results(search_key)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[ROUTING] L3 get_search_results failed: %s", exc)
+        except Exception:  # noqa: BLE001
+            logger.warning("[ROUTING] L3 get_search_results failed")
             cached = None
             if cache is not None:
                 _emit(CACHE_REDIS_UNAVAILABLE, result, metric_emitter)
@@ -1234,8 +1298,8 @@ def _kb_search(
             top_k,
             query_text=question,
         )
-    except Exception as exc:  # noqa: BLE001 - degrade to web fallback
-        logger.warning("[ROUTING] KB vector search failed: %s", exc)
+    except Exception:  # noqa: BLE001 - degrade to web fallback
+        logger.warning("[ROUTING] KB vector search failed")
         return []
 
     sources = list(sources or [])
@@ -1243,8 +1307,8 @@ def _kb_search(
     if not bypass_cache and _cache_available(cache) and search_key is not None and sources:
         try:
             cache.set_search_results(search_key, sources)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[ROUTING] L3 set_search_results failed: %s", exc)
+        except Exception:  # noqa: BLE001
+            logger.warning("[ROUTING] L3 set_search_results failed")
 
     return sources
 
@@ -1270,8 +1334,8 @@ def _populate_caches(
             answer=answer,
             sources=kb_sources,
         )
-    except Exception as exc:  # noqa: BLE001 - never fail the request on cache write
-        logger.warning("[ROUTING] Layer 4 store_semantic_cache failed: %s", exc)
+    except Exception:  # noqa: BLE001 - never fail the request on cache write
+        logger.warning("[ROUTING] Layer 4 store_semantic_cache failed")
 
 
 # Multi-turn history: how many prior turns to include in the generation prompt.

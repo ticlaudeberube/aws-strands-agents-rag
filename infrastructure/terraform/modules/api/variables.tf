@@ -1,10 +1,5 @@
-# API child module input variables (task 16.1).
-#
-# This module provisions the serverless edge: an API Gateway v2 (HTTP API)
-# exposing POST /chat (Lambda proxy, Cognito-JWT protected) and GET /health
-# (MOCK integration, no Lambda), a Cognito user pool + client, a WAFv2
-# rate-limit web ACL, and the stage-level throttling that enforces the
-# 100 rps limit (Req 6.4).
+# API child module inputs for the API Gateway REST API, Cognito authorizer,
+# static MOCK health endpoint, CORS preflight methods, and WAF stage.
 
 variable "name_prefix" {
   description = "Resource name prefix (e.g. strands-rag-dev)."
@@ -27,11 +22,6 @@ variable "chat_function_name" {
 
 variable "chat_function_arn" {
   description = "ARN of the chat handler Lambda function (source for the invoke permission)."
-  type        = string
-}
-
-variable "chat_function_invoke_arn" {
-  description = "Invoke ARN of the chat handler Lambda function (used as the AWS_PROXY integration URI)."
   type        = string
 }
 

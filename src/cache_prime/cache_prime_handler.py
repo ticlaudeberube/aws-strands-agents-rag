@@ -129,7 +129,8 @@ def _validate_event(event: Any) -> dict[str, Any] | None:
         return _error("unsupported_action")
     if set(event) - _ALLOWED_FIELDS:
         return _error("unexpected_target_field")
-    if event.get("action") not in _EXPECTED_ACTIONS:
+    action = event.get("action")
+    if not isinstance(action, str) or action not in _EXPECTED_ACTIONS:
         return _error("unsupported_action")
     if event.get("stage") != _EXPECTED_STAGE:
         return _error("invalid_stage")
@@ -139,7 +140,6 @@ def _validate_event(event: Any) -> dict[str, Any] | None:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= _MAX_LIMIT:
         return _error("invalid_limit")
 
-    action = event["action"]
     if action == "prime":
         if event.get("approval") != _EXPECTED_APPROVAL:
             return _error("invalid_approval_token")
@@ -197,7 +197,7 @@ def _mapping_is_compatible(mapping: Any) -> bool:
     if "vector_dimension" in mapping:
         return (
             mapping.get("vector_field") == "vector"
-            and mapping.get("vector_type") in {"knn_vector", "dense_vector"}
+            and mapping.get("vector_type") == "knn_vector"
             and mapping.get("vector_dimension") == _EXPECTED_TARGET_DIMENSION
         )
     mappings = mapping.get("mappings", {})
@@ -205,7 +205,7 @@ def _mapping_is_compatible(mapping: Any) -> bool:
     vector = properties.get("vector", {}) if isinstance(properties, dict) else {}
     return (
         isinstance(vector, dict)
-        and vector.get("type") in {"knn_vector", "dense_vector"}
+        and vector.get("type") == "knn_vector"
         and vector.get("dimension") == _EXPECTED_TARGET_DIMENSION
     )
 
@@ -377,7 +377,7 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
     except Exception as exc:  # noqa: BLE001 - sanitized source boundary
         return {"status": "error", **_error_fields(exc)}
     try:
-        bedrock = BedrockClient(settings=settings)
+        bedrock = BedrockClient(settings=settings, sanitize_errors=True)
     except Exception as exc:  # noqa: BLE001 - sanitized client boundary
         return {"status": "error", **_error_fields(exc)}
     return _prime(questions, settings, client, bedrock)

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from src.cache_prime import cache_prime_handler as handler
+from src.tools.bedrock_client import BedrockClient
 
 ENDPOINT = "https://abc123.us-east-1.aoss.amazonaws.com"
 _SECRET_TEXT = "question-secret answer-secret source-secret token-secret cookie-secret"
@@ -25,6 +26,9 @@ def _settings(**updates: Any) -> SimpleNamespace:
         "bedrock_embedding_model_id": "amazon.titan-embed-text-v1",
         "bedrock_embedding_dim": 1536,
         "bedrock_pca_target_dim": 768,
+        "bedrock_inference_model_id": "amazon.nova-lite-v1:0",
+        "bedrock_model_override": "",
+        "bedrock_pca_matrix_uri": None,
     }
     values.update(updates)
     return SimpleNamespace(**values)
@@ -57,9 +61,15 @@ def _event(action: str = "dry_run", **updates: Any) -> dict[str, Any]:
 
 
 class _FakeIndices:
-    def __init__(self, exists: bool = True, dimension: int = 768) -> None:
+    def __init__(
+        self,
+        exists: bool = True,
+        dimension: int = 768,
+        vector_type: str = "knn_vector",
+    ) -> None:
         self.exists_value = exists
         self.dimension = dimension
+        self.vector_type = vector_type
         self.create_calls = 0
 
     def exists(self, *, index: str) -> bool:
@@ -72,7 +82,7 @@ class _FakeIndices:
             index: {
                 "mappings": {
                     "properties": {
-                        "vector": {"type": "knn_vector", "dimension": self.dimension},
+                        "vector": {"type": self.vector_type, "dimension": self.dimension},
                         "question": {"type": "text"},
                     }
                 }
@@ -87,8 +97,13 @@ class _FakeIndices:
 
 
 class _FakeRawOpenSearch:
-    def __init__(self, exists: bool = True, dimension: int = 768) -> None:
-        self.indices = _FakeIndices(exists, dimension)
+    def __init__(
+        self,
+        exists: bool = True,
+        dimension: int = 768,
+        vector_type: str = "knn_vector",
+    ) -> None:
+        self.indices = _FakeIndices(exists, dimension, vector_type)
         self.count_calls = 0
 
     def count(self, *, index: str, body: dict[str, Any]) -> dict[str, int]:
@@ -99,10 +114,15 @@ class _FakeRawOpenSearch:
 
 
 class _FakeOpenSearch:
-    def __init__(self, existing: bool = False, dimension: int = 768) -> None:
+    def __init__(
+        self,
+        existing: bool = False,
+        dimension: int = 768,
+        vector_type: str = "knn_vector",
+    ) -> None:
         self.cache_index = "rag-cache"
         self.vector_dim = 768
-        self.client = _FakeRawOpenSearch(exists=True, dimension=dimension)
+        self.client = _FakeRawOpenSearch(exists=True, dimension=dimension, vector_type=vector_type)
         self.existing = existing
         self.ensure_calls = 0
         self.find_calls: list[tuple[str, str]] = []
@@ -169,6 +189,17 @@ def test_prime_requires_exact_approval_and_preflight_before_clients(
     assert result == {"status": "error", "error_type": "missing_preflight_attestation"}
 
 
+@pytest.mark.parametrize("action", [[], {}])
+def test_malformed_action_is_rejected_without_raising(action: Any) -> None:
+    event = _event()
+    event["action"] = action
+
+    assert handler.lambda_handler(event) == {
+        "status": "error",
+        "error_type": "unsupported_action",
+    }
+
+
 def test_dry_run_loads_fixed_source_without_bedrock_or_opensearch(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -209,7 +240,7 @@ def test_source_selection_bounds_and_deduplicates_before_embedding(
     _patch_runtime(monkeypatch, tmp_path)
     fake_bedrock: _FakeBedrock | None = None
 
-    def make_bedrock(*, settings: Any) -> _FakeBedrock:
+    def make_bedrock(*, settings: Any, **_: Any) -> _FakeBedrock:
         nonlocal fake_bedrock
         fake_bedrock = _FakeBedrock(settings)
         return fake_bedrock
@@ -228,7 +259,7 @@ def test_prime_uses_titan_dimensions_and_idless_store(
     _, clients = _patch_runtime(monkeypatch, tmp_path)
     fake_bedrock: _FakeBedrock | None = None
 
-    def make_bedrock(*, settings: Any) -> _FakeBedrock:
+    def make_bedrock(*, settings: Any, **_: Any) -> _FakeBedrock:
         nonlocal fake_bedrock
         fake_bedrock = _FakeBedrock(settings)
         return fake_bedrock
@@ -344,6 +375,21 @@ def test_invalid_embedding_dimension_and_failures_are_sanitized(
     assert _SECRET_TEXT not in json.dumps(result)
 
 
+def test_prime_rejects_dense_vector_mapping(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _patch_runtime(monkeypatch, tmp_path)
+    client = _FakeOpenSearch(vector_type="dense_vector")
+    monkeypatch.setattr(handler, "OpenSearchClient", lambda **_: client)
+    monkeypatch.setattr(handler, "BedrockClient", lambda **kwargs: _FakeBedrock(kwargs["settings"]))
+
+    result = handler.lambda_handler(_event("prime", limit=1))
+
+    assert result == {"status": "error", "error_type": "invalid_cache_mapping"}
+    assert client.ensure_calls == 0
+    assert client.client.indices.create_calls == 0
+
+
 def test_prime_never_recreates_incompatible_index(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -357,3 +403,23 @@ def test_prime_never_recreates_incompatible_index(
     assert result == {"status": "error", "error_type": "invalid_cache_mapping"}
     assert client.ensure_calls == 0
     assert client.client.indices.create_calls == 0
+
+
+class _FailingBedrockRuntime:
+    def invoke_model(self, **_: Any) -> Any:
+        raise RuntimeError(_SECRET_TEXT)
+
+
+def test_cache_prime_bedrock_logs_are_sanitized(caplog: pytest.LogCaptureFixture) -> None:
+    client = BedrockClient(
+        settings=_settings(),
+        client=_FailingBedrockRuntime(),
+        sanitize_errors=True,
+    )
+
+    with caplog.at_level("ERROR", logger="src.tools.bedrock_client"):
+        with pytest.raises(RuntimeError):
+            client.embed_text("private question")
+
+    assert _SECRET_TEXT not in caplog.text
+    assert "Bedrock invoke_model failed for configured model" in caplog.text

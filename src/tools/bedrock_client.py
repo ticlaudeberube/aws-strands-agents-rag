@@ -71,6 +71,7 @@ class BedrockClient:
         self,
         settings: Settings | None = None,
         client: Any | None = None,
+        sanitize_errors: bool = False,
     ):
         """Initialise the Bedrock client.
 
@@ -80,9 +81,13 @@ class BedrockClient:
                 provided (e.g. in tests), it is used as-is and no boto3 import
                 is performed. Otherwise the client is created lazily on first
                 use so this class can be imported without boto3 installed.
+            sanitize_errors: Omit exception text from Bedrock and projection
+                fallback logs. Cache-prime uses this mode because its Lambda
+                contract forbids raw dependency exception text in logs.
         """
         self.settings = settings or get_settings()
         self._client = client
+        self.sanitize_errors = sanitize_errors
 
         # Model configuration (Req 5.1, 5.2, 5.4).
         self.default_model_id = self.settings.bedrock_inference_model_id
@@ -152,7 +157,10 @@ class BedrockClient:
                 return func()
             except Exception as exc:  # noqa: BLE001 - re-raised below if not throttling
                 if not self._is_throttling_error(exc):
-                    logger.error(f"Bedrock {op} failed ({model_id}): {exc}")
+                    if self.sanitize_errors:
+                        logger.error("Bedrock %s failed for configured model", op)
+                    else:
+                        logger.error(f"Bedrock {op} failed ({model_id}): {exc}")
                     raise
                 if attempt >= _RETRY_MAX_ATTEMPTS:
                     logger.error(
@@ -471,11 +479,16 @@ class BedrockClient:
         if self.pca_matrix_uri:
             try:
                 matrix = self._load_pca_matrix(self.pca_matrix_uri)
-            except Exception as e:  # noqa: BLE001 - fall back deterministically
-                logger.warning(
-                    f"Failed to load PCA matrix from {self.pca_matrix_uri}: {e}; "
-                    "falling back to deterministic built-in projection."
-                )
+            except Exception as exc:  # noqa: BLE001 - fall back deterministically
+                if self.sanitize_errors:
+                    logger.warning(
+                        "Failed to load PCA matrix; falling back to deterministic built-in projection."
+                    )
+                else:
+                    logger.warning(
+                        f"Failed to load PCA matrix from {self.pca_matrix_uri}: {exc}; "
+                        "falling back to deterministic built-in projection."
+                    )
                 matrix = None
 
         if matrix is None:

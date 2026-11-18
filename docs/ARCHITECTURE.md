@@ -4,7 +4,7 @@ The current codebase has two `DEPLOYMENT_MODE` values (`local` and `serverless`)
 
 - Local mode: FastAPI + Ollama + local OpenSearch container
 - Serverless-local: the `serverless` code path against local DynamoDB Local, OpenSearch, and Redis containers, with real Bedrock calls
-- AWS (cloud) mode: API Gateway + VPC-attached Lambda + Bedrock + OpenSearch Serverless
+- AWS (cloud) mode: CloudFront/S3 frontend, Cognito, API Gateway, VPC-attached Lambda, Bedrock, OpenSearch Serverless, ElastiCache, DynamoDB, and CloudWatch/X-Ray observability
 
 ## Shared workflow
 
@@ -90,9 +90,7 @@ Local mode is the default path for development and debugging.
 
 ## AWS (cloud) mode
 
-AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the Terraform-deployed stack. The graph below reflects the
-Terraform-defined stack. The initial cloud deployment is still pending; see
-[AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
+AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the deployed `dev` stack in `us-east-1`. The standard AWS-style diagram below is an AWS MCP read-only snapshot of observed resources, with the repository-defined local boundaries shown separately. It is not a deployment procedure; see [DEPLOYMENT.md](DEPLOYMENT.md) for deployment operations and [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md) for known gaps.
 
 - Regional API Gateway REST API, with Cognito user-pool authorization for chat requests
 - VPC-attached chat and document-indexing Lambda functions
@@ -101,136 +99,21 @@ Terraform-defined stack. The initial cloud deployment is still pending; see
 - ElastiCache Redis for caching and DynamoDB for session, analytics, and thresholds
 - CloudFront and a private S3 bucket for the static frontend and ingestion documents
 
-### AWS serverless architecture graph
+### AWS architecture diagram
 
-```mermaid
-flowchart LR
-  user([Browser / user])
+The editable source is [Graphviz DOT](assets/aws-architecture/strands-rag-aws-architecture.dot). The rendered diagram is available as [SVG](assets/aws-architecture/strands-rag-aws-architecture.svg) and [PNG](assets/aws-architecture/strands-rag-aws-architecture.png).
 
-  subgraph aws["AWS Region"]
-    direction LR
+![AWS architecture diagram](assets/aws-architecture/strands-rag-aws-architecture.svg)
 
-    subgraph edge["Frontend, identity, and API"]
-      cf["Amazon CloudFront<br/>HTTPS SPA"]
-      apiwaf["AWS WAFv2<br/>regional rate limit"]
-      apigw["API Gateway<br/>regional REST API<br/>default stage"]
-      cognito["Amazon Cognito<br/>Managed login + User Pool"]
-      health["GET /health<br/>mock response"]
-      chatroute["POST /chat<br/>JWT required"]
-    end
+The diagram distinguishes observed deployed resources from local-only components and from Terraform-intended or unconfirmed relationships. The deployed inventory is the `dev` environment in `us-east-1`, inspected read-only through the connected AWS MCP server. Repository evidence comes from the Terraform modules and the shared graph implementation. The diagram does not claim that the logical `rag-kb` or `rag-cache` indexes contain data.
 
-    frontendbucket[("Amazon S3<br/>private frontend/documents bucket")]
-    artifactbucket[("Amazon S3<br/>private Lambda artifact bucket<br/>encrypted + versioned")]
+The active production path is Browser → CloudFront and private S3 frontend → Cognito managed login → regional API Gateway REST API → chat Lambda → shared topic/security/RAG graph → Bedrock, OpenSearch Serverless, Redis, DynamoDB, Secrets Manager, and observability. S3 `documents/` object creation invokes the indexing Lambda. The deployed cache-prime Lambda is shown as an operator-only path. AgentCore, a diagnostic or repair Lambda, SNS alarm actions, NAT, and an internet gateway are not shown as deployed components because the inspection did not find them.
 
-    subgraph vpc["VPC · private multi-AZ subnets · no NAT or IGW"]
-      chat["AWS Lambda<br/>chat / RAG graph"]
-      indexing["AWS Lambda<br/>document indexing"]
-      diagnostic["AWS Lambda<br/>private AOSS diagnostic<br/>inspect-only · opt-in"]
-      cacheprime["AWS Lambda<br/>private cache prime<br/>dev-only · opt-in"]
-      redis[("Amazon ElastiCache<br/>Redis · TLS")]
-      aossvpce["AOSS interface<br/>VPC endpoint"]
-      bedrockvpce["Bedrock Runtime interface<br/>VPC endpoint"]
-      secretsvpce["Secrets Manager interface<br/>VPC endpoint"]
-      s3vpce["S3 gateway<br/>VPC endpoint"]
-      ddbvpce["DynamoDB gateway<br/>VPC endpoint"]
-    end
+The live inspection left two relationships unresolved. The AOSS network policy returned `AllowFromPublic=true` and a source VPC endpoint that differs from the active managed endpoint, so the diagram does not label AOSS access as confirmed private-only. A WAF Web ACL exists, but no associated resource was returned and CloudFront has no WebACL ID, so the diagram does not show a confirmed WAF association. Terraform intent and live state require reconciliation before either relationship is described as deployed behavior.
 
-    opensearch[("Amazon OpenSearch Serverless<br/>vector collection<br/>VPC-only network policy")]
-    bedrock["Amazon Bedrock<br/>foundation models + Guardrail"]
-    sessionddb[("DynamoDB<br/>session history")]
-    analyticsddb[("DynamoDB<br/>analytics / indexing dedup")]
-    thresholdsddb[("DynamoDB<br/>runtime thresholds")]
-    secrets["AWS Secrets Manager<br/>Tavily + Redis credentials"]
-    iam["IAM Lambda execution role<br/>least-privilege policies"]
-    diagnosticiam["IAM diagnostic role<br/>AOSS read-only data access"]
-    cacheprimeiam["IAM cache-prime role<br/>rag-cache + Titan only"]
-    logs["Amazon CloudWatch Logs<br/>Lambda log groups"]
-    metrics["Amazon CloudWatch Metrics<br/>StrandsRAG / stage"]
-    xray["AWS X-Ray<br/>active tracing"]
-    alarm["CloudWatch alarms<br/>errors/total > 10 / 5 min<br/>guardrail blocks<br/>scope embedding errors"]
-    sns["Amazon SNS<br/>optional alarm notifications"]
+The REST API's `/health` route is a public mock integration and does not invoke Lambda. The observed `default` stage also exposes `/chat`, `/cache/questions`, and CORS `OPTIONS` routes. CloudFront distribution `E396PGKL9XA204` reads the private S3 bucket through SigV4 Origin Access Control for the `frontend/` prefix; S3 object creation under `documents/` invokes the indexing Lambda. Lambda traffic to Bedrock, OpenSearch Serverless, Secrets Manager, S3, and DynamoDB uses the observed VPC endpoints. Redis is reached inside the VPC. The diagram leaves AOSS private-only access and WAF association explicitly unconfirmed because live state does not match the Terraform-intended relationships.
 
-    cf -->|"OAC · frontend/ only"| frontendbucket
-    user -->|"HTTPS · SPA"| cf
-    user -->|"Automatic redirect"| cognito
-    cognito -->|"Hosted sign-in · OAuth callback + tokens"| cf
-    user -->|"HTTPS API request"| apiwaf
-    apiwaf -->|"WAF-associated API stage"| apigw
-    apigw -->|"GET /health"| health
-    apigw -->|"POST /chat · Cognito JWT"| chatroute
-    chatroute --> chat
-
-    frontendbucket -->|"ObjectCreated · documents/"| indexing
-    artifactbucket -. "content-addressed ZIP" .-> chat
-    artifactbucket -. "content-addressed ZIP" .-> indexing
-    artifactbucket -. "content-addressed ZIP" .-> diagnostic
-    artifactbucket -. "content-addressed ZIP" .-> cacheprime
-    indexing -->|"read uploaded object"| s3vpce
-    s3vpce --> frontendbucket
-
-    chat -->|"cache · TLS 6379"| redis
-    chat -->|"vector / hybrid search"| aossvpce
-    indexing -->|"embeddings + index writes"| aossvpce
-    diagnostic -->|"read-only index metadata/counts"| aossvpce
-    cacheprime -->|"Titan embeddings + ID-less cache writes"| aossvpce
-    aossvpce --> opensearch
-
-    chat --> bedrockvpce
-    indexing --> bedrockvpce
-    cacheprime --> bedrockvpce
-    bedrockvpce -->|"inference, embeddings, guardrail"| bedrock
-
-    chat --> ddbvpce
-    indexing --> ddbvpce
-    ddbvpce --> sessionddb
-    ddbvpce --> analyticsddb
-    ddbvpce --> thresholdsddb
-
-    chat --> secretsvpce
-    indexing --> secretsvpce
-    secretsvpce --> secrets
-
-    chat -. execution role .-> iam
-    indexing -. execution role .-> iam
-    diagnostic -. separate execution role .-> diagnosticiam
-    cacheprime -. separate execution role .-> cacheprimeiam
-    chat -. logs .-> logs
-    indexing -. logs .-> logs
-    diagnostic -. logs .-> logs
-    cacheprime -. logs .-> logs
-    chat -. custom metrics .-> metrics
-    indexing -. custom metrics .-> metrics
-    chat -. active tracing .-> xray
-    indexing -. active tracing .-> xray
-    diagnostic -. active tracing .-> xray
-    cacheprime -. active tracing .-> xray
-    metrics --> alarm
-    alarm -. optional action .-> sns
-  end
-```
-
-The REST API's health route is a public mock integration and does not invoke
-Lambda. The named `default` stage is protected by the regional WAF web ACL, and
-stage throttling provides the 100-rps control. The Lambda deployment ZIP is
-uploaded to a separate encrypted, versioned, public-blocked S3 artifact bucket;
-its content-addressed object is used by both functions. The frontend/documents
-bucket remains separate: CloudFront's origin access control reads only
-`frontend/`, while S3 object creation under `documents/` invokes the indexing
-Lambda. Lambda traffic to Bedrock, OpenSearch Serverless, Secrets Manager, S3,
-and DynamoDB uses the VPC endpoints shown; Redis is reached directly inside the
-VPC. Redis and OpenSearch are not publicly reachable. The optional AOSS diagnostic Lambda uses the same private subnets, security group, artifact ZIP, AOSS
-endpoint, CloudWatch Logs, and active X-Ray path, but has a separate role with
-only AOSS metadata/count permissions. The dev-only cache-prime Lambda uses the
-same private VPC path and package but a separate role scoped to `rag-cache` and
-Titan v1 embeddings. It accepts only a bounded packaged source and exact
-approval token, performs no delete/recreate, and is invoked through the AWS
-control plane. Neither operator Lambda is connected to API Gateway or has a
-public invoke permission. The frontend has no username/password
-form: an unauthenticated browser session redirects to Cognito managed login,
-which returns to
-the registered frontend callback. Sign-up is invite-only. See [AUTHENTICATION.md](AUTHENTICATION.md) for the
-sign-in flow, user management and token handling. Local development bypasses auth entirely, with no Cognito
-sign-in and no JWT check.
+The dev-only cache-prime Lambda is shown as an operator-only path and is not connected to API Gateway. The source package also contains an `agentcore_handler`, but AgentCore is not deployed; Terraform deploys Lambda directly. The frontend has no username/password form: an unauthenticated browser session redirects to Cognito managed login and returns to the registered frontend callback. Sign-up is invite-only. See [AUTHENTICATION.md](AUTHENTICATION.md) for the sign-in flow, user management, and token handling. Local development bypasses AWS authentication.
 
 The synchronous cloud chat path records sanitized numeric timings for validation,
 DynamoDB history and persistence, graph/RAG routing, and the available Bedrock,

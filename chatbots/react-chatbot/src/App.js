@@ -752,6 +752,14 @@ function App() {
                   {apiStatus === 'checking' && 'Checking...'}
                   {apiStatus === 'error' && 'API Offline'}
                 </div>
+                <button
+                  className={`cache-toggle-btn ${bypassCache ? 'active' : ''}`}
+                  onClick={() => setBypassCache(!bypassCache)}
+                  disabled={apiStatus === 'error' || isLoading}
+                  title={bypassCache ? 'Cache bypassed (direct KB query)' : 'Click to bypass cache'}
+                >
+                  {bypassCache ? '🚫 No Cache' : '💾 Cache On'}
+                </button>
                 {isAuthEnabled() && authStatus === 'signedIn' && (
                   <button
                     className="auth-button"
@@ -761,14 +769,6 @@ function App() {
                     Logout
                   </button>
                 )}
-                <button
-                  className={`cache-toggle-btn ${bypassCache ? 'active' : ''}`}
-                  onClick={() => setBypassCache(!bypassCache)}
-                  disabled={apiStatus === 'error' || isLoading}
-                  title={bypassCache ? 'Cache bypassed (direct KB query)' : 'Click to bypass cache'}
-                >
-                  {bypassCache ? '🚫 No Cache' : '💾 Cache On'}
-                </button>
               </div>
             </div>
 

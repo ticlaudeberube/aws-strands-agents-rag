@@ -4,6 +4,8 @@
 # modules: networking, data, guardrails, compute, api, frontend, and
 # observability.
 
+data "aws_caller_identity" "current" {}
+
 provider "aws" {
   region = var.aws_region
 
@@ -127,6 +129,7 @@ module "compute" {
     aws_s3_bucket_server_side_encryption_configuration.lambda_artifacts,
     aws_s3_bucket_public_access_block.lambda_artifacts,
     aws_s3_bucket_ownership_controls.lambda_artifacts,
+    aws_opensearchserverless_access_policy.aoss_index_repair,
   ]
 
   # Lambda packaging (CI artifact)
@@ -206,8 +209,10 @@ resource "aws_opensearchserverless_access_policy" "aoss_diagnostic" {
   ])
 }
 
-# The repair role is created by compute, so keep the mutating AOSS data policy
-# at the root where it can depend on both the role and collection.
+# The repair role name is deterministic, so the root policy can use its ARN
+# without depending on the compute module output. That keeps the dependency
+# graph acyclic while the module-level dependency above makes the Lambda wait
+# for this policy and the collection-backed policy inputs before creation.
 resource "aws_opensearchserverless_access_policy" "aoss_index_repair" {
   count       = var.enable_aoss_index_repair ? 1 : 0
   name        = substr("${local.name_prefix}-aoss-repair", 0, 32)
@@ -231,7 +236,9 @@ resource "aws_opensearchserverless_access_policy" "aoss_index_repair" {
           ]
         }
       ]
-      Principal = [module.compute.aoss_index_repair_role_arn]
+      Principal = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.name_prefix}-aoss-index-repair-role"
+      ]
     }
   ])
 }

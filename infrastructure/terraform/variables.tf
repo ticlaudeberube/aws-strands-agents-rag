@@ -21,6 +21,18 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
+variable "opensearch_collection_name" {
+  description = "OpenSearch Serverless VECTORSEARCH collection name."
+  type        = string
+  default     = "rag-vectors"
+}
+
+variable "opensearch_cache_index" {
+  description = "OpenSearch Serverless semantic cache index name."
+  type        = string
+  default     = "rag-cache"
+}
+
 variable "lambda_package_path" {
   description = "Absolute path to the finalized Lambda deployment zip uploaded to the stage's private S3 artifact bucket. Omit only for no-artifact validation."
   type        = string

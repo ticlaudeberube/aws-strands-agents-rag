@@ -351,9 +351,18 @@ creates the managed AOSS endpoint, updates the network policy endpoint ID, and
 removes the obsolete generic endpoint. The plan must not replace the AOSS
 collection, Lambda functions, Redis, or DynamoDB tables. After explicit approval,
 apply only that reviewed plan, then wait for the managed endpoint to become
-`ACTIVE` before retrying indexing. Confirm the collection hostname resolves to
-private VPC addresses and inspect the indexing Lambda logs for connection
-successes before uploading more documents.
+`ACTIVE` before retrying indexing.
+
+The supplied cache-prime example included an `AllowFromPublic = true` network
+rule and named `vpce-00d09aa6e8bc055f8`. This repository intentionally keeps the
+`rag-vectors` collection private with `AllowFromPublic = false` and obtains the
+managed AOSS endpoint ID from Terraform state. The saved dev plan identifies the
+managed endpoint as `vpce-0dbb8fdf42119daf1`, so do not hardcode or replace it
+with the supplied endpoint ID without first confirming that the endpoint is the
+current resource for this stage. Public access must be an explicit security
+decision, not an implicit cache-prime change. Confirm the collection hostname
+resolves to private VPC addresses and inspect the indexing Lambda logs for
+connection successes before uploading more documents.
 
 Useful outputs after apply:
 - `api_endpoint` — API Gateway base URL (POST /chat, GET /health)
@@ -443,10 +452,15 @@ unzip -l infrastructure/lambda/dist/lambda.zip | grep -E 'src/cache_prime/cache_
 The cache-prime Lambda is disabled by default. It is a separate VPC-attached
 dev-only function with a dedicated role, retained log group, Active X-Ray, the
 existing private subnets/security group, and no API Gateway route or
-`aws_lambda_permission`. It has AOSS data access only to `rag-cache`, Titan v1
-`InvokeModel`, and no delete, DynamoDB, Secrets Manager, Redis, or user-traffic
-permissions. Enabling staging, prod, or a region other than `us-east-1` fails a
-Terraform precondition:
+`aws_lambda_permission`. It has AOSS collection-metadata access to `rag-vectors`
+and data access only to the `rag-cache` index, Titan v1 `InvokeModel`, and no
+delete, DynamoDB, Secrets Manager, Redis, or user-traffic permissions.
+
+The function uses the shared stage Lambda security group. The group has no inbound
+rules. It retains the existing all-outbound rule because the chat and indexing
+Lambdas share it and need Redis as well as HTTPS endpoints; cache-prime traffic
+still uses HTTPS to the managed AOSS endpoint. Enabling staging, prod, or a
+region other than `us-east-1` fails a Terraform precondition:
 
 ```bash
 terraform -chdir=infrastructure/terraform plan \

@@ -62,6 +62,7 @@ module "data" {
 
   redis_node_type           = var.redis_node_type
   chunk_manifest_table_name = var.chunk_manifest_table_name
+  collection_name           = var.opensearch_collection_name
 
   tags = local.common_tags
 }
@@ -215,6 +216,7 @@ module "compute" {
   opensearch_collection_name     = module.data.opensearch_collection_name
   opensearch_collection_arn      = module.data.opensearch_collection_arn
   opensearch_collection_endpoint = module.data.opensearch_collection_endpoint
+  opensearch_cache_index         = var.opensearch_cache_index
   redis_primary_endpoint         = module.data.redis_primary_endpoint
   redis_port                     = module.data.redis_port
 
@@ -254,7 +256,7 @@ resource "aws_opensearchserverless_access_policy" "aoss_diagnostic" {
           ResourceType = "index"
           Resource = [
             "index/${module.data.opensearch_collection_name}/rag-kb",
-            "index/${module.data.opensearch_collection_name}/rag-cache",
+            "index/${module.data.opensearch_collection_name}/${var.opensearch_cache_index}",
           ]
           Permission = ["aoss:DescribeIndex", "aoss:ReadDocument"]
         }
@@ -279,7 +281,7 @@ resource "aws_opensearchserverless_access_policy" "aoss_index_repair" {
           ResourceType = "index"
           Resource = [
             "index/${module.data.opensearch_collection_name}/rag-kb",
-            "index/${module.data.opensearch_collection_name}/rag-cache",
+            "index/${module.data.opensearch_collection_name}/${var.opensearch_cache_index}",
           ]
           Permission = [
             "aoss:DescribeIndex",
@@ -308,8 +310,8 @@ resource "terraform_data" "aoss_index_repair_stage_guard" {
   }
 }
 
-# The cache-prime policy grants only cache-index document operations. The
-# collection API permission is separate in the Lambda role policy.
+# The cache-prime policy grants collection metadata access plus only cache-index
+# document operations. The collection rule is scoped to the backing collection.
 resource "aws_opensearchserverless_access_policy" "aoss_cache_prime" {
   count       = var.enable_aoss_cache_prime ? 1 : 0
   name        = substr("${local.name_prefix}-aoss-cache-prime", 0, 32)
@@ -320,13 +322,25 @@ resource "aws_opensearchserverless_access_policy" "aoss_cache_prime" {
     {
       Rules = [
         {
-          ResourceType = "index"
-          Resource     = ["index/${module.data.opensearch_collection_name}/rag-cache"]
+          ResourceType = "collection"
+          Resource     = ["collection/${module.data.opensearch_collection_name}"]
           Permission = [
+            "aoss:CreateCollectionItems",
+            "aoss:DeleteCollectionItems",
+            "aoss:UpdateCollectionItems",
+            "aoss:DescribeCollectionItems",
+          ]
+        },
+        {
+          ResourceType = "index"
+          Resource     = ["index/${module.data.opensearch_collection_name}/${var.opensearch_cache_index}"]
+          Permission = [
+            "aoss:CreateIndex",
+            "aoss:UpdateIndex",
+            "aoss:DeleteIndex",
             "aoss:DescribeIndex",
             "aoss:ReadDocument",
             "aoss:WriteDocument",
-            "aoss:CreateIndex",
           ]
         }
       ]

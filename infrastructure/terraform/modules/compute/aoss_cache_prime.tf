@@ -11,8 +11,8 @@ data "aws_iam_policy_document" "aoss_cache_prime_runtime" {
     sid    = "WriteCachePrimeLogs"
     effect = "Allow"
     actions = [
-      "logs:CreateLogStream",
       "logs:PutLogEvents",
+      "logs:CreateLogStream",
     ]
     resources = [
       "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${local.cache_prime_function_name}:*",
@@ -84,7 +84,7 @@ resource "aws_lambda_function" "aoss_cache_prime" {
       CACHE_PRIME_STAGE          = var.stage
       CACHE_PRIME_SOURCE         = "responses_with_sources"
       OPENSEARCH_ENDPOINT        = var.opensearch_collection_endpoint
-      OPENSEARCH_CACHE_INDEX     = "rag-cache"
+      OPENSEARCH_CACHE_INDEX     = var.opensearch_cache_index
       BEDROCK_EMBEDDING_MODEL_ID = "amazon.titan-embed-text-v1"
       BEDROCK_EMBEDDING_DIM      = "1536"
       BEDROCK_PCA_TARGET_DIM     = "768"

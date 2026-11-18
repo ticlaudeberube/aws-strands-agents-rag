@@ -4,13 +4,6 @@
 # permission is split between this module's scoped IAM policy and the root
 # module's collection/index data-access policy.
 
-resource "aws_iam_role" "aoss_index_repair" {
-  count              = var.enable_aoss_index_repair ? 1 : 0
-  name               = "${var.name_prefix}-aoss-index-repair-role"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
-  tags               = merge(var.tags, { Name = "${var.name_prefix}-aoss-index-repair-role" })
-}
-
 data "aws_iam_policy_document" "aoss_index_repair_runtime" {
   count = var.enable_aoss_index_repair ? 1 : 0
 
@@ -47,20 +40,20 @@ data "aws_iam_policy_document" "aoss_index_repair_runtime" {
 resource "aws_iam_role_policy" "aoss_index_repair_runtime" {
   count  = var.enable_aoss_index_repair ? 1 : 0
   name   = "${var.name_prefix}-aoss-index-repair-runtime"
-  role   = aws_iam_role.aoss_index_repair[0].id
+  role   = var.aoss_index_repair_role_name
   policy = data.aws_iam_policy_document.aoss_index_repair_runtime[0].json
 }
 
 resource "aws_iam_role_policy_attachment" "aoss_index_repair_vpc" {
   count      = var.enable_aoss_index_repair ? 1 : 0
-  role       = aws_iam_role.aoss_index_repair[0].name
+  role       = var.aoss_index_repair_role_name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 resource "aws_lambda_function" "aoss_index_repair" {
   count             = var.enable_aoss_index_repair ? 1 : 0
   function_name     = local.repair_function_name
-  role              = aws_iam_role.aoss_index_repair[0].arn
+  role              = var.aoss_index_repair_role_arn
   handler           = "src.diagnostics.aoss_index_repair_handler.lambda_handler"
   runtime           = "python3.12"
   architectures     = ["arm64"]

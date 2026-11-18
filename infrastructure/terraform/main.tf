@@ -113,6 +113,31 @@ resource "aws_s3_bucket_ownership_controls" "lambda_artifacts" {
   }
 }
 
+# The repair role is created in the root module so the AOSS data policy can
+# depend on the IAM principal before the compute module waits on that policy.
+# This avoids an apply-time invalid-principal race without creating a cycle.
+data "aws_iam_policy_document" "aoss_index_repair_assume_role" {
+  count = var.enable_aoss_index_repair ? 1 : 0
+
+  statement {
+    sid     = "LambdaAssumeRole"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "aoss_index_repair" {
+  count              = var.enable_aoss_index_repair ? 1 : 0
+  name               = "${local.name_prefix}-aoss-index-repair-role"
+  assume_role_policy = data.aws_iam_policy_document.aoss_index_repair_assume_role[0].json
+  tags               = merge(local.common_tags, { Name = "${local.name_prefix}-aoss-index-repair-role" })
+}
+
 # ---------------------------------------------------------------------------
 # Compute (task 15.1) — Lambda chat + indexing functions and the least-privilege
 # IAM role/policies, VPC-attached to networking private subnets, wired to the
@@ -138,11 +163,13 @@ module "compute" {
   cors_allow_origin       = "https://${module.frontend.cloudfront_domain}"
 
   # Lambda packaging artifact bucket (private, encrypted, versioned)
-  lambda_artifact_bucket   = aws_s3_bucket.lambda_artifacts.id
-  enable_otel              = var.enable_otel
-  enable_aoss_diagnostics  = var.enable_aoss_diagnostics
-  enable_aoss_index_repair = var.enable_aoss_index_repair
-  stage                    = var.stage
+  lambda_artifact_bucket      = aws_s3_bucket.lambda_artifacts.id
+  enable_otel                 = var.enable_otel
+  enable_aoss_diagnostics     = var.enable_aoss_diagnostics
+  enable_aoss_index_repair    = var.enable_aoss_index_repair
+  aoss_index_repair_role_name = var.enable_aoss_index_repair ? aws_iam_role.aoss_index_repair[0].name : null
+  aoss_index_repair_role_arn  = var.enable_aoss_index_repair ? aws_iam_role.aoss_index_repair[0].arn : null
+  stage                       = var.stage
 
   # Networking (Req 11.4)
   private_subnet_ids       = module.networking.private_subnet_ids
@@ -209,10 +236,8 @@ resource "aws_opensearchserverless_access_policy" "aoss_diagnostic" {
   ])
 }
 
-# The repair role name is deterministic, so the root policy can use its ARN
-# without depending on the compute module output. That keeps the dependency
-# graph acyclic while the module-level dependency above makes the Lambda wait
-# for this policy and the collection-backed policy inputs before creation.
+# The repair role is created before this policy, and the compute module waits
+# for this policy before creating the repair Lambda.
 resource "aws_opensearchserverless_access_policy" "aoss_index_repair" {
   count       = var.enable_aoss_index_repair ? 1 : 0
   name        = substr("${local.name_prefix}-aoss-repair", 0, 32)
@@ -236,9 +261,7 @@ resource "aws_opensearchserverless_access_policy" "aoss_index_repair" {
           ]
         }
       ]
-      Principal = [
-        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.name_prefix}-aoss-index-repair-role"
-      ]
+      Principal = [aws_iam_role.aoss_index_repair[0].arn]
     }
   ])
 }

@@ -57,7 +57,7 @@ output "aoss_index_repair_function_arn" {
 
 output "aoss_index_repair_role_arn" {
   description = "ARN of the approval-gated dev-only AOSS index repair Lambda role, or null when disabled."
-  value       = var.enable_aoss_index_repair ? aws_iam_role.aoss_index_repair[0].arn : null
+  value       = var.enable_aoss_index_repair ? var.aoss_index_repair_role_arn : null
 }
 
 output "chat_function_invoke_arn" {

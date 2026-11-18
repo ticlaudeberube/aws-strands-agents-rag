@@ -237,6 +237,18 @@ variable "enable_aoss_index_repair" {
   default     = false
 }
 
+variable "aoss_index_repair_role_name" {
+  description = "Pre-created dedicated IAM role name for the AOSS index repair Lambda."
+  type        = string
+  default     = null
+}
+
+variable "aoss_index_repair_role_arn" {
+  description = "Pre-created dedicated IAM role ARN for the AOSS index repair Lambda."
+  type        = string
+  default     = null
+}
+
 variable "tags" {
   description = "Tags applied to all compute-tier resources."
   type        = map(string)

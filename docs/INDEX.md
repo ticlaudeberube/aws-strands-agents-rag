@@ -7,7 +7,7 @@ This is the current, active documentation set for the project.
 - [README.md](../README.md) — project overview and quick links
 - [HOW_TO.md](HOW_TO.md) — practical setup and usage guide
 - [GETTING_STARTED.md](GETTING_STARTED.md) — installation and environment setup
-- [ARCHITECTURE.md](ARCHITECTURE.md) — mode selection, runtime flow, and AWS serverless architecture graph
+- [ARCHITECTURE.md](ARCHITECTURE.md) — mode selection, runtime flow, and high-level AWS architecture diagrams
 - [VECTORIZATION.md](VECTORIZATION.md) — embedding pipeline in both modes, embedding-space constraints, S3-free import options, and optimization notes
 - [API_SERVER.md](API_SERVER.md) — API contract and sample requests
 - [CHATBOT_GUI_FEATURES.md](CHATBOT_GUI_FEATURES.md) — chatbot UI behavior and feature reference

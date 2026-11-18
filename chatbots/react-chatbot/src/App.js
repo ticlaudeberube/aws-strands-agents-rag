@@ -69,6 +69,7 @@ function App() {
   const componentMountedRef = useRef(true);
   const healthFailureCountRef = useRef(0);
   const requestActiveRef = useRef(false);
+  const healthRecheckPendingRef = useRef(false);
 
   const updateApiStatus = (status) => {
     apiStatusRef.current = status;
@@ -116,10 +117,15 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const checkApiStatus = async () => {
+  const checkApiStatus = async ({ queueIfInFlight = false } = {}) => {
     // Do not allow a slow probe to overlap the next scheduled probe. This also
     // prevents an older response from overwriting a newer status.
-    if (healthCheckInFlightRef.current || !componentMountedRef.current) return;
+    if (healthCheckInFlightRef.current || !componentMountedRef.current) {
+      if (queueIfInFlight && healthCheckInFlightRef.current) {
+        healthRecheckPendingRef.current = true;
+      }
+      return;
+    }
 
     healthCheckInFlightRef.current = true;
     const healthCheckId = ++healthCheckIdRef.current;
@@ -189,6 +195,10 @@ function App() {
     } finally {
       window.clearTimeout(timeoutId);
       healthCheckInFlightRef.current = false;
+      if (healthRecheckPendingRef.current && componentMountedRef.current) {
+        healthRecheckPendingRef.current = false;
+        void checkApiStatus();
+      }
     }
   };
 
@@ -586,7 +596,7 @@ function App() {
     } finally {
       requestActiveRef.current = false;
       setIsLoading(false);
-      checkApiStatus();
+      checkApiStatus({ queueIfInFlight: true });
     }
   };
 

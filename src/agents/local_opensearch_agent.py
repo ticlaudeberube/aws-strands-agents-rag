@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -141,6 +142,9 @@ class LocalOpenSearchAgent:
         self.initialization_error: str | None = None
         self._last_stream_sources: list[dict] = []
         self._last_stream_tier = ""
+        self._stream_metadata: ContextVar[tuple[list[dict], str]] = ContextVar(
+            f"local_stream_metadata_{id(self)}", default=([], "")
+        )
 
         # Build the local OpenSearch client up front so we can ensure indexes and
         # expose it for health/cache listing. create_rag_graph will reuse it.
@@ -252,7 +256,7 @@ class LocalOpenSearchAgent:
         if result.cache_hit:
             for s in sources:
                 s.setdefault("source_type", "cached")
-        self._last_stream_sources = sources
+        self._set_stream_metadata(sources, result.tier_used)
         yield result.answer
 
     async def stream_answer_no_cache(
@@ -268,9 +272,23 @@ class LocalOpenSearchAgent:
         result = await asyncio.to_thread(
             self._run, question, top_k, temperature, max_tokens, history
         )
-        self._last_stream_tier = result.tier_used
-        self._last_stream_sources = list(result.sources)
+        self._set_stream_metadata(list(result.sources), result.tier_used)
         yield result.answer
+
+    def _set_stream_metadata(self, sources: list[dict], tier: str) -> None:
+        """Store stream metadata for this request and legacy consumers."""
+        request_sources = list(sources)
+        self._stream_metadata.set((request_sources, tier))
+        # Keep the legacy attributes for callers that still consume one stream
+        # at a time. API streaming uses get_stream_metadata() below so concurrent
+        # requests cannot read another request's metadata.
+        self._last_stream_sources = list(request_sources)
+        self._last_stream_tier = tier
+
+    def get_stream_metadata(self) -> tuple[list[dict], str]:
+        """Return sources and tier for the current async streaming request."""
+        sources, tier = self._stream_metadata.get()
+        return list(sources), tier
 
     def _generate_web_search_query(self, question: str) -> str:
         return question
@@ -286,20 +304,20 @@ class LocalOpenSearchAgent:
         """Force-web path. Delegates to the graph's force_web_search route."""
         from src.agents.guardrails import OUT_OF_SCOPE_ANSWER, screen_security
 
-        self._last_stream_sources = []
+        self._set_stream_metadata([], "")
         block = screen_security(question)
         if block is not None:
-            self._last_stream_tier = block.tier
+            self._set_stream_metadata([], block.tier)
             yield block.answer
             return
         if self._scope_gate is not None and not self._scope_gate.allows(
             question, None, history, standalone_question=question if history else None
         ):
-            self._last_stream_tier = "topic"
+            self._set_stream_metadata([], "topic")
             yield OUT_OF_SCOPE_ANSWER
             return
         if self.web_search is None:
-            self._last_stream_tier = "websearch"
+            self._set_stream_metadata([], "websearch")
             yield (
                 "Web search is not enabled. Set ENABLE_WEB_SEARCH_SUPPLEMENT=true "
                 "and TAVILY_API_KEY, then restart."
@@ -308,8 +326,7 @@ class LocalOpenSearchAgent:
         result = await asyncio.to_thread(
             self._shared_route, question, force_web_search=True, **_history_kwargs(history)
         )
-        self._last_stream_tier = result.tier_used
-        self._last_stream_sources = list(result.sources)
+        self._set_stream_metadata(list(result.sources), result.tier_used)
         yield result.answer
 
     def answer_question_web_search_only(

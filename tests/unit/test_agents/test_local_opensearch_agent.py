@@ -8,7 +8,9 @@ using injected fakes (no live OpenSearch/Ollama).
 
 from __future__ import annotations
 
+import asyncio
 import threading
+import time
 from typing import Any
 from unittest.mock import patch
 
@@ -169,6 +171,56 @@ async def test_force_web_stream_offloads_route_after_checks() -> None:
     assert route_threads and route_threads[0] != event_loop_thread
     assert route_calls == [{"question": ANCHORS[0], "force_web_search": True}]
     assert agent._last_stream_tier == "kb"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_streams_keep_request_local_metadata() -> None:
+    route_calls: list[dict] = []
+
+    def shared_route(question: str, **kwargs: Any) -> _FakeRoutingResult:
+        time.sleep(0.02)
+        route_calls.append({"question": question, **kwargs})
+        result = _FakeRoutingResult()
+        result.answer = f"answer:{question}"
+        result.sources = [{"text": f"source:{question}"}]
+        result.tier_used = f"tier:{question}"
+        return result
+
+    with (
+        patch("src.tools.opensearch_client.OpenSearchClient.for_local") as mock_for_local,
+        patch(
+            "src.agents.strands_graph_agent.create_rag_graph",
+            return_value={
+                "shared_route": shared_route,
+                "backends": {"web_search": object()},
+                "scope_gate": _scope_stub(),
+            },
+        ),
+    ):
+        mock_for_local.return_value.ensure_indexes.return_value = None
+        from src.agents.local_opensearch_agent import LocalOpenSearchAgent
+
+        agent = LocalOpenSearchAgent(_settings())
+
+        async def collect(stream: Any) -> tuple[list[str], tuple[list[dict], str]]:
+            chunks = [chunk async for chunk in stream]
+            return chunks, agent.get_stream_metadata()
+
+        results = await asyncio.gather(
+            collect(agent.stream_answer(question="normal")),
+            collect(agent.stream_answer_no_cache(question="bypass")),
+            collect(agent.stream_answer_web_search_only(question=ANCHORS[0])),
+        )
+
+    assert results == [
+        (["answer:normal"], ([{"text": "source:normal"}], "tier:normal")),
+        (["answer:bypass"], ([{"text": "source:bypass"}], "tier:bypass")),
+        (
+            [f"answer:{ANCHORS[0]}"],
+            ([{"text": f"source:{ANCHORS[0]}"}], f"tier:{ANCHORS[0]}"),
+        ),
+    ]
+    assert len(route_calls) == 3
 
 
 @pytest.mark.asyncio

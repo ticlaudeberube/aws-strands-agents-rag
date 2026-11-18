@@ -17,7 +17,8 @@ The client also rechecks API health every 10 seconds so it can recover from
 an API server that was unavailable when the page loaded. During an active chat request,
 timeout, network, aborted, and non-OK health probes do not replace a known Connected or
 Warning state with Offline or disable the chat controls. The client performs a fresh health
-probe after the request settles, so a real outage is still detected and a successful probe
+probe after the request settles. If a scheduled probe is still in flight, that recheck is
+queued until the in-flight probe finishes, so a real outage is still detected and a successful probe
 restores the correct Connected or Warning state. The health response's `warning` field
 reports a vector DB problem, so the GUI does not show a stale connected status.
 

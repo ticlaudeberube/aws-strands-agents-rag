@@ -37,8 +37,8 @@ from pydantic import BaseModel
 from src.agents.history import prepare_history
 from src.agents.node_metrics import GraphMetrics
 from src.config.settings import Settings, get_settings
-from src.tools.log_utils import describe_text
 from src.mcp.mcp_server import RAGAgentMCPServer
+from src.tools.log_utils import describe_text
 from src.tools.tool_registry import get_registry
 
 # Add project root to path
@@ -130,6 +130,18 @@ def _create_chat_response(
 def _create_stream_chunk(content: str = "") -> str:
     """Create consistent stream chunk format (DRY helper)."""
     return f"data: {json.dumps({'choices': [{'delta': {'content': content}}]})}\n\n"
+
+
+def _get_stream_metadata(agent: Any) -> tuple[list[dict], str | None]:
+    """Read stream metadata from the current request when the agent supports it."""
+    get_metadata = getattr(agent, "get_stream_metadata", None)
+    if callable(get_metadata):
+        sources, tier_used = get_metadata()
+        return sources, tier_used
+    return (
+        getattr(agent, "_last_stream_sources", []) or [],
+        getattr(agent, "_last_stream_tier", None),
+    )
 
 
 def _handle_api_error(e: Exception, context: str = "API") -> HTTPException:
@@ -1206,13 +1218,13 @@ def _stream_chat_completions(
             # Only send final metadata and completion if no errors occurred
             if not error_occurred:
                 # After streaming completes, send sources and timing as final chunk
-                sources = agent._last_stream_sources or []
+                sources, tier_used = _get_stream_metadata(agent)
 
                 # Use DRY helper to determine response type and create timing
                 response_type, is_cached = _determine_response_type(
                     sources,
                     force_web_search=force_web_search,
-                    tier_used=getattr(agent, "_last_stream_tier", None),
+                    tier_used=tier_used,
                 )
                 timing_data = _create_timing_data(
                     0, response_type, is_cached
@@ -1372,11 +1384,7 @@ async def chat_completions(request: ChatCompletionRequest, bypass_cache: bool = 
                         answer_chunks.append(str(chunk))
 
                 answer = "".join(answer_chunks).strip()
-                sources = (
-                    current_agent._last_stream_sources
-                    if hasattr(current_agent, "_last_stream_sources")
-                    else []
-                )
+                sources, _ = _get_stream_metadata(current_agent)
 
                 logger.info(
                     f"[CHAT_ENDPOINT] Web search response: {len(sources)} sources, {len(answer)} chars"
@@ -1558,7 +1566,7 @@ async def chat_completions_stream(request: ChatCompletionRequest):
                         yield f"data: {json.dumps({'choices': [{'delta': {'content': chunk}}]})}\n\n"
 
                 # After streaming completes, send sources and response_type as final chunk
-                sources = current_agent._last_stream_sources
+                sources, _ = _get_stream_metadata(current_agent)
 
                 # Determine response type from sources
                 has_cached_sources = (

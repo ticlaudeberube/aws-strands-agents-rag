@@ -95,6 +95,47 @@ TAVILY_API_KEY=...
 
 4. Use the Terraform deployment flow in [DEPLOYMENT.md](DEPLOYMENT.md) for AWS (cloud) operation.
 
+### Remove the two malformed dev cache records
+
+The repository has no cache-record move or edit operation. The maintenance script
+therefore treats “move” as removal of the two records identified in the operator
+request. The valid `What is Milvus?` record is not a target. Cloud cache mutation
+is manual and dev-only; it is not deployed or run by the application.
+
+The fixed targets are:
+
+- `1%3A0%3AJt2l76EBANb-N6bUNfR2` — `What is Milvue`
+- `1%3A0%3Asbsa8KEBZzDwynh0-llt` — `Is there anuthing I shoudl know about Milvus vector database`
+
+The default command is an offline plan and performs no AWS or OpenSearch request:
+
+```bash
+uv run python scripts/remove_serverless_cache_records.py
+```
+
+To inspect the configured dev cloud records without changing them, use the
+existing serverless settings and AWS credential chain. The check verifies each
+ID and question and reports a mismatch without deleting anything:
+
+```bash
+STAGE=dev DEPLOYMENT_MODE=serverless \
+  uv run python scripts/remove_serverless_cache_records.py --check --stage dev
+```
+
+Deletion requires both an explicit dev target and confirmation. The script
+re-reads and exact-matches both records before sending any delete request, and
+blocks all deletion if either record is missing or mismatched:
+
+```bash
+STAGE=dev DEPLOYMENT_MODE=serverless \
+  uv run python scripts/remove_serverless_cache_records.py \
+  --delete --confirm-delete --stage dev
+```
+
+The script uses `OPENSEARCH_ENDPOINT`, `OPENSEARCH_CACHE_INDEX=rag-cache`,
+`AWS_REGION=us-east-1`, and the repository's normal boto3/OpenSearch SigV4
+credential path. It accepts no endpoint or index override.
+
 ## 4. Common commands
 
 ```bash

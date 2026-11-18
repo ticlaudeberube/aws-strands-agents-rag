@@ -5,6 +5,11 @@ variable "name_prefix" {
   type        = string
 }
 
+variable "stage" {
+  description = "Deployment stage used by the exact approval-gated repair environment contract."
+  type        = string
+}
+
 # ---------------------------------------------------------------------------
 # Networking wiring (Req 11.4) — from the networking module outputs.
 # ---------------------------------------------------------------------------
@@ -51,10 +56,26 @@ variable "thresholds_table_arn" {
   type        = string
 }
 
+variable "chunk_manifest_table_name" {
+  description = "DynamoDB chunk manifest table name (environment variable for indexing leases)."
+  type        = string
+}
+
+variable "chunk_manifest_table_arn" {
+  description = "DynamoDB chunk manifest table ARN (scoped IAM resource)."
+  type        = string
+}
+
+variable "opensearch_collection_name" {
+  description = "OpenSearch Serverless collection name used to scope the repair data policy."
+  type        = string
+}
+
 variable "opensearch_collection_arn" {
   description = "OpenSearch Serverless collection ARN (scoped aoss:APIAccessAll resource)."
   type        = string
 }
+
 
 variable "opensearch_collection_endpoint" {
   description = "OpenSearch Serverless collection endpoint (environment variable)."
@@ -141,17 +162,29 @@ variable "indexing_timeout" {
   }
 }
 
-# ---------------------------------------------------------------------------
-# Lambda packaging (Req packaging note). CI overrides these with the real zip.
-# ---------------------------------------------------------------------------
+variable "lambda_artifact_bucket" {
+  description = "Private, encrypted, versioned S3 bucket receiving the content-addressed Lambda deployment package."
+  type        = string
+}
+
+variable "cors_allow_origin" {
+  description = "HTTPS frontend origin returned by the chat Lambda for browser CORS responses."
+  type        = string
+
+  validation {
+    condition     = can(regex("^https://[^/]+$", var.cors_allow_origin))
+    error_message = "cors_allow_origin must be an HTTPS origin without a path or trailing slash."
+  }
+}
+
 variable "lambda_package_path" {
-  description = "Path to the Lambda deployment zip built by CI. When null, a placeholder archive is built so the module validates/plans without a real artifact."
+  description = "Path to the finalized Lambda deployment zip. Omit only for no-artifact validation with the module placeholder."
   type        = string
   default     = null
 }
 
 variable "lambda_source_code_hash" {
-  description = "Base64 SHA-256 of the Lambda deployment zip (from CI). When null, the placeholder archive hash is used."
+  description = "Base64 SHA-256 of lambda_package_path. Terraform rejects a supplied digest that does not match the package bytes."
   type        = string
   default     = null
 }
@@ -187,9 +220,21 @@ variable "documents_prefix" {
 }
 
 variable "enable_otel" {
-  description = "Enable AgentCore/ADOT OpenTelemetry auto-instrumentation on the chat Lambda by setting AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument. Requires the aws-opentelemetry-distro dependency in the Lambda package (requirements-lambda.txt). Traces reach CloudWatch/X-Ray (active tracing is already on)."
+  description = "Enable the chat Lambda ADOT exec wrapper. Requires a compatible ADOT Lambda layer that provides /opt/otel-instrument; the package dependency alone is insufficient."
   type        = bool
   default     = true
+}
+
+variable "enable_aoss_diagnostics" {
+  description = "Create a VPC-only read-only AOSS diagnostic Lambda."
+  type        = bool
+  default     = false
+}
+
+variable "enable_aoss_index_repair" {
+  description = "Create the approval-gated VPC-only AOSS index repair Lambda."
+  type        = bool
+  default     = false
 }
 
 variable "tags" {

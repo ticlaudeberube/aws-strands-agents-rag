@@ -3,14 +3,146 @@
 Status: **infrastructure code complete, validated, and planned for `dev`; NOT yet applied.**
 
 This guide is the pick-up point for deploying the AWS (cloud) mode of the
-Strands Agents RAG application. The Terraform passes `terraform validate` and
-`terraform fmt`. The remote-state backend (S3 bucket `strands-rag-tfstate` and
-DynamoDB lock table `strands-rag-tflock`, us-east-1) exists. `terraform plan`
-for `dev` adds the full stack and changes or destroys nothing. Nothing has been
-applied, so no stack resources exist yet. Next steps: apply, then add users as
-described in [AUTHENTICATION.md](AUTHENTICATION.md#adding-users).
+Strands Agents RAG application. The initial failed deployment left partial
+resources in the remote `dev` state, so inspect the saved plan and state before
+any approval. The corrected configuration uses a REST API for the static
+health response and WAF stage association, and uploads the Lambda package to a
+separate S3 artifact bucket. Apply remains approval-gated.
 
-Read this top-to-bottom before your first deploy. The ordering matters.
+Read-only private AOSS diagnostics are opt-in for dev. Keep
+`enable_aoss_diagnostics` false unless a diagnostic deployment is approved. The
+function is VPC-attached, has no API Gateway route, and reports sanitized index
+metadata only. It does not bootstrap or mutate indexes. Index bootstrap happens
+automatically in the serverless indexing Lambda before its first document write;
+local mode is unchanged.
+
+The following commands are documented only. They must not be run until the
+package is built, the read-only plan is reviewed, and the named `dev` stage has
+explicit approval for apply or invocation:
+
+```bash
+REPO=$(git rev-parse --show-toplevel)
+cd "$REPO"
+infrastructure/lambda/build_lambda_package.sh
+unzip -l infrastructure/lambda/dist/lambda.zip | grep 'src/diagnostics/aoss_diagnostic_handler.py'
+
+cd "$REPO/infrastructure/terraform"
+terraform init -reconfigure \
+  -backend-config="key=serverless-deployment/dev/terraform.tfstate"
+terraform plan -out=dev-aoss-diagnostics.tfplan \
+  -var-file=environments/dev.tfvars \
+  -var='enable_aoss_diagnostics=true' \
+  -var "lambda_package_path=$REPO/infrastructure/lambda/dist/lambda.zip" \
+  -var "lambda_source_code_hash=$(cat "$REPO/infrastructure/lambda/dist/lambda.zip.sha256")"
+terraform show -no-color dev-aoss-diagnostics.tfplan
+
+# After explicit approval for the dev stage and only after rechecking the plan:
+terraform apply dev-aoss-diagnostics.tfplan
+
+# After the approved package is deployed and the VPC-only preflight is authorized:
+aws lambda invoke --region us-east-1 \
+  --function-name strands-rag-dev-aoss-diagnostic \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"action":"inspect"}' /tmp/aoss-diagnostic.json
+cat /tmp/aoss-diagnostic.json
+```
+
+The plan should add only the opt-in diagnostic Lambda, its separate role and
+read-only AOSS data-policy principal, and its retained log group. Stop for
+review if it replaces the collection, VPC endpoint, existing Lambdas, Redis,
+DynamoDB tables, or any other stateful resource. The invocation output uses
+`indexes.kb` and `indexes.cache`: `exists_http_status` should be 200 or 404,
+`mapping.vector_dimension` should match the configured embedding dimension,
+`document_count` is numeric metadata, and `network.dns_reachable`/
+`network.tcp_reachable` report the private endpoint path. `http_status` and
+`error_type` are sanitized failure metadata only. The output never includes
+`_source`, questions, answers, vectors, tokens, cookies, credentials, or
+secrets. Run this VPC-only index preflight before any approved cache primer or
+redrive. The local Ollama cache-sync script cannot access private AOSS and
+remains incompatible. Keep the cache-primer and redrive approval gates intact.
+
+### 6d. AOSS index repair plan and approval gate
+
+The repair Lambda is a separate, dev-only, VPC-attached resource. Terraform
+creates none of it by default. Setting `enable_aoss_index_repair=true` for
+`staging` or `prod` fails Terraform validation through a stage precondition. The
+repair function has no API Gateway route or permission and is not a replacement
+for the read-only diagnostic. It can inspect both fixed indexes, then delete and
+recreate only an empty invalid `rag-kb`; the existing idempotent client path may
+create a missing `rag-cache` but never deletes that cache index.
+
+Build the finalized package and create a read-only plan first. Run these
+commands only as documentation until the plan is reviewed and the named `dev`
+stage has explicit approval:
+
+```bash
+REPO=$(git rev-parse --show-toplevel)
+cd "$REPO"
+infrastructure/lambda/build_lambda_package.sh
+
+terraform -chdir=infrastructure/terraform init -backend=false
+terraform -chdir=infrastructure/terraform plan \
+  -var-file=environments/dev.tfvars \
+  -var='enable_aoss_index_repair=true' \
+  -var "lambda_package_path=$REPO/infrastructure/lambda/dist/lambda.zip" \
+  -var "lambda_source_code_hash=$(cat "$REPO/infrastructure/lambda/dist/lambda.zip.sha256")"
+```
+
+Before any repair invocation, export a point-in-time backup of the stage
+analytics table, record its export ARN and the read-only AOSS inspect result in
+the change record, and obtain explicit approval for the destructive scope. The
+backup is an attestation precondition, not a permission for the Lambda to read
+DynamoDB. The repair role has no DynamoDB, Secrets Manager, Bedrock, Redis, or
+document-write permissions.
+
+From an authorized VPC-connected operator path, inspect without mutation:
+
+```bash
+aws lambda invoke --region us-east-1 \
+  --function-name strands-rag-dev-aoss-index-repair \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"action":"inspect"}' /tmp/aoss-index-repair-inspect.json
+cat /tmp/aoss-index-repair-inspect.json
+```
+
+The inspect response is sanitized metadata only. It contains index existence,
+mapping summaries, numeric counts, HTTP status, and error type. It never contains
+OpenSearch `_source`, questions, answers, vectors, backup credentials, or raw
+exception text. Stop if `rag-kb` is non-empty, its mapping is valid, the target
+configuration is unexpected, or any stateful resource appears replaced in the
+Terraform plan.
+
+Only after the backup, inspect result, change record, and written approval are
+complete, submit the exact dev-bound approval token. Replace the placeholder
+backup reference with the recorded export ARN; do not put credentials or
+secrets in the payload:
+
+```bash
+cat >/tmp/aoss-index-repair-approval.json <<'JSON'
+{
+  "action": "repair",
+  "stage": "dev",
+  "approve": "REBUILD_AOSS_INDEXES:dev",
+  "analytics_backup_reference": "<approved DynamoDB export ARN>",
+  "analytics_backup_confirmed": true
+}
+JSON
+
+aws lambda invoke --region us-east-1 \
+  --function-name strands-rag-dev-aoss-index-repair \
+  --cli-binary-format raw-in-base64-out \
+  --payload file:///tmp/aoss-index-repair-approval.json /tmp/aoss-index-repair-result.json
+cat /tmp/aoss-index-repair-result.json
+```
+
+This operation has a deliberately destructive scope. It rereads mapping and
+count immediately before deleting only an empty invalid `rag-kb`, then delegates
+index creation to the existing idempotent client. It does not reindex documents,
+prime the cloud cache, or change local data. The local
+`document_loaders/sync_responses_cache.py` path remains incompatible with
+private AOSS. The cloud `scripts/prime_serverless_cache.py` utility is a separate
+operation with its own dry-run and `PRIME_CACHE:dev` approval gate. Do not use
+either cache workflow as a substitute for this repair preflight.
 
 ---
 
@@ -25,7 +157,8 @@ Done:
 
 Left to do before the app runs in AWS (all covered below):
 1. Configure AWS credentials.
-2. **Bootstrap the Terraform state backend** (S3 bucket + DynamoDB lock table).
+2. **Bootstrap the Terraform state backend** (S3 bucket + DynamoDB lock table)
+   with the standalone root in `infrastructure/terraform/bootstrap/`.
    *This is the "backend bucket doesn't exist yet" item.*
 3. Build + package the Lambda deployment artifact(s).
 4. `terraform init` (real backend) → `plan` → `apply` per environment.
@@ -72,8 +205,8 @@ so run `terraform init` without that flag.
 
 ## 2. Prerequisites
 
-- **Terraform** >= 1.5 (CI/prod should use >= 1.6; see the note in
-  `infrastructure/terraform/versions.tf`). Local env here is 1.5.7.
+- **Terraform 1.17.2** is the validation/deployment target when available. The
+  configuration keeps a compatible `>= 1.5.0` floor for older environments.
 - **AWS CLI** configured with credentials that can create VPC, Lambda, API
   Gateway, Cognito, DynamoDB, OpenSearch Serverless, ElastiCache, S3,
   CloudFront, WAF, IAM, Secrets Manager, and CloudWatch resources.
@@ -91,98 +224,136 @@ Pick a region. The backend is written for `us-east-1`; if you change it, update
 
 ## 3. Bootstrap the Terraform state backend (one time per account)
 
-Create the state bucket and lock table BEFORE the first `terraform init`.
-Easiest path is the AWS CLI:
+Run the standalone bootstrap root BEFORE the first main-stack `terraform init`.
+This configuration keeps local state, has no backend block, and defines only
+the S3 state bucket and DynamoDB lock table. Run it once per AWS account. Its
+`apply` command creates AWS resources, so review the plan and get approval
+before running it.
+
+The default names match `infrastructure/terraform/backend.tf` and the default
+region is `us-east-1`:
 
 ```bash
-AWS_REGION=us-east-1
-STATE_BUCKET=strands-rag-tfstate
-LOCK_TABLE=strands-rag-tflock
-
-# 1. State bucket (versioned + encrypted)
-aws s3api create-bucket \
-  --bucket "$STATE_BUCKET" \
-  --region "$AWS_REGION"
-  # NOTE: for regions other than us-east-1 add:
-  #   --create-bucket-configuration LocationConstraint="$AWS_REGION"
-
-aws s3api put-bucket-versioning \
-  --bucket "$STATE_BUCKET" \
-  --versioning-configuration Status=Enabled
-
-aws s3api put-bucket-encryption \
-  --bucket "$STATE_BUCKET" \
-  --server-side-encryption-configuration \
-  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
-
-aws s3api put-public-access-block \
-  --bucket "$STATE_BUCKET" \
-  --public-access-block-configuration \
-  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-
-# 2. DynamoDB lock table (must have a String partition key named LockID)
-aws dynamodb create-table \
-  --table-name "$LOCK_TABLE" \
-  --attribute-definitions AttributeName=LockID,AttributeType=S \
-  --key-schema AttributeName=LockID,KeyType=HASH \
-  --billing-mode PAY_PER_REQUEST \
-  --region "$AWS_REGION"
+terraform -chdir=infrastructure/terraform/bootstrap init
+terraform -chdir=infrastructure/terraform/bootstrap plan -out=tfplan
+# After reviewing tfplan and approving the AWS resource creation:
+terraform -chdir=infrastructure/terraform/bootstrap apply tfplan
 ```
 
-If you prefer this as code, create a tiny separate `infrastructure/terraform/bootstrap/`
-config (local state, no backend block) that defines just these two resources,
-and `apply` it once. Keep it separate from the main stack so the main stack can
-safely use the backend it creates.
+The bootstrap resources have S3 versioning, AES-256 server-side encryption,
+public-access blocking, and DynamoDB point-in-time recovery. Keep the
+bootstrap directory's local Terraform state so repeated runs remain managed
+by Terraform. If you override a name or region, update `backend.tf` to match.
 
-The names above MUST match `backend.tf`. If you change them, change both.
+Do not use the application document bucket for Terraform state. The backend
+bucket only stores Terraform state, and the lock table only coordinates
+Terraform operations. See the bootstrap root's
+[`README.md`](../infrastructure/terraform/bootstrap/README.md) for its inputs
+and the next main-stack initialization command.
 
 ---
 
 ## 4. Package the Lambda deployment artifact
 
-The `compute` module validates against a placeholder zip. A real deploy needs the
-package from the build script:
+The package is uploaded by Terraform to a separate private, AES-256 encrypted,
+versioned artifact bucket. The object key includes the hexadecimal SHA-256 digest
+(`filesha256`), while the base64 SHA-256 digest in `lambda.zip.sha256` is passed
+separately as `lambda_source_code_hash`. Together they make changed packages
+produce a new object and update both Lambdas without using the Lambda API's 50 MB
+direct-upload path. Build and verify the artifact before planning:
 
 ```bash
 infrastructure/lambda/build_lambda_package.sh
-# Writes infrastructure/lambda/dist/lambda.zip and lambda.zip.sha256
+stat -f '%z bytes' infrastructure/lambda/dist/lambda.zip
+openssl dgst -sha256 -binary infrastructure/lambda/dist/lambda.zip | openssl base64
+cat infrastructure/lambda/dist/lambda.zip.sha256
 ```
 
 The script bundles `src/` and the serverless runtime dependencies listed in
 `infrastructure/lambda/requirements-lambda.txt`. It pulls `manylinux2014_aarch64`
 wheels because the functions run on arm64 (Graviton2). Local-mode-only libraries
-(ollama, fastapi, uvicorn) are excluded. The package includes
-`strands-agents[otel]` and `aws-opentelemetry-distro` for tracing.
+(ollama, fastapi, uvicorn) are excluded. Both Lambda functions share the same
+package.
 
-Both Lambda functions (chat `agentcore_handler.lambda_handler` and indexing
-`indexing_handler.lambda_handler`) ship from the same package. The `build-lambda`
-job in `.github/workflows/ci.yml` runs the same script and uploads the
-`lambda-package` artifact.
+### Lambda tracing and the ADOT wrapper
+
+Both Lambda functions keep Terraform `tracing_config { mode = "Active" }` for
+X-Ray. The separate `enable_otel` setting controls the chat Lambda's
+`AWS_LAMBDA_EXEC_WRAPPER` environment variable. Set it to `true` only when a
+compatible ADOT Lambda layer is attached and provides `/opt/otel-instrument`.
+Installing `aws-opentelemetry-distro` into the deployment ZIP does not create
+that `/opt` layer path by itself.
+
+The dev environment explicitly sets `enable_otel = false` because its deployed
+functions have no compatible ADOT layer. This removes the invalid wrapper from
+the chat function while retaining X-Ray Active tracing; the indexing function
+also has no wrapper. Staging and production retain the existing default of
+`true`, so attach and verify the compatible ADOT layer before enabling either
+stage. Do not invent a layer ARN or enable the wrapper based only on the ZIP
+dependencies.
 
 ---
 
 ## 5. Deploy the infrastructure
 
-Each stage keeps its own state object. Pass the stage's key at `init`:
+Each stage keeps its own state object. Inspect the existing remote state first,
+then initialize the matching backend key. A failed apply can leave successful
+resources in state, so do not assume this stack is empty. The API Gateway HTTP
+API resources from the failed `dev` attempt are intentionally replaced by the
+regional REST API graph; Cognito, WAF, networking, data, guardrail, frontend,
+and other completed resources remain managed at their existing Terraform
+addresses where possible.
 
 ```bash
 REPO=$(git rev-parse --show-toplevel)
 cd "$REPO/infrastructure/terraform"
-PKG_ARGS=(
-  -var "lambda_package_path=$REPO/infrastructure/lambda/dist/lambda.zip"
-  -var "lambda_source_code_hash=$(cat $REPO/infrastructure/lambda/dist/lambda.zip.sha256)"
-)
-# First real init. Connects to the S3 backend created in step 3.
-terraform init -backend-config="key=serverless-deployment/dev/terraform.tfstate"
-# Review the plan for your environment.
-terraform plan -var-file=environments/dev.tfvars "${PKG_ARGS[@]}"
-# Apply.
-terraform apply -var-file=environments/dev.tfvars "${PKG_ARGS[@]}"
+terraform state list
+terraform state show 'module.api.aws_apigatewayv2_api.this' # may be absent after a prior partial state
+terraform state show 'module.api.aws_wafv2_web_acl.this'
+terraform init -reconfigure -backend-config="key=serverless-deployment/dev/terraform.tfstate"
 ```
 
-For `staging` or `prod`, use the matching `environments/*.tfvars` file and the
-matching key (`serverless-deployment/staging/...` or `serverless-deployment/prod/...`).
-When you switch stages in the same checkout, add `-reconfigure` to `init`.
+Finalize the ZIP and its hash before creating the saved plan. The path and hash
+must remain unchanged from plan review through apply. Use the matching stage
+key for `staging` or `prod`.
+
+```bash
+terraform plan -out=tfplan -var-file=environments/dev.tfvars \
+  -var "lambda_package_path=$REPO/infrastructure/lambda/dist/lambda.zip" \
+  -var "lambda_source_code_hash=$(cat "$REPO/infrastructure/lambda/dist/lambda.zip.sha256")"
+terraform show -no-color tfplan
+terraform show -json tfplan > /tmp/dev-deployment-fix-tfplan.json
+```
+
+Review the fresh `tfplan` for the REST API resources, named `default` stage,
+REST WAF association, separate artifact bucket/object, and both Lambdas using
+S3 object/version. Do not reuse a plan created before the final Terraform edits
+or package build. After review and explicit approval for the `dev` stage only,
+apply exactly the reviewed saved plan:
+
+```bash
+terraform apply tfplan
+```
+
+Apply is never automatic. Do not apply a plan that has changed after review.
+
+### OpenSearch Serverless private endpoint recovery
+
+For the classic collection hostname ending in `.us-east-1.aoss.amazonaws.com`,
+use the `aws_opensearchserverless_vpc_endpoint` managed endpoint resource. A
+generic `aws_vpc_endpoint` for `com.amazonaws.us-east-1.aoss` does not provide
+the collection-endpoint private DNS path. Keep the collection network policy
+private and pass the managed endpoint ID through `SourceVPCEs`.
+
+If a deployed stage has indexing connection timeouts, initialize Terraform with
+that stage's remote-state key, create a fresh read-only plan, and confirm that it
+creates the managed AOSS endpoint, updates the network policy endpoint ID, and
+removes the obsolete generic endpoint. The plan must not replace the AOSS
+collection, Lambda functions, Redis, or DynamoDB tables. After explicit approval,
+apply only that reviewed plan, then wait for the managed endpoint to become
+`ACTIVE` before retrying indexing. Confirm the collection hostname resolves to
+private VPC addresses and inspect the indexing Lambda logs for connection
+successes before uploading more documents.
 
 Useful outputs after apply:
 - `api_endpoint` — API Gateway base URL (POST /chat, GET /health)
@@ -222,7 +393,171 @@ are created by the application at runtime via `OpenSearchClient.ensure_indexes()
 not by Terraform (OpenSearch Serverless doesn't support index mappings in TF).
 They are created on first use / first indexing run.
 
-### 6c. Load the knowledge base
+### 6c. Private AOSS index preflight
+
+Use the opt-in diagnostic Lambda from a VPC-connected path before priming the
+cache or re-driving indexing. Its only accepted event is `{"action":"inspect"}`;
+there is no bootstrap action and no API Gateway or public route. The serverless
+indexing Lambda owns index creation and calls `ensure_indexes()` once per warm
+client before its first document operation. Concurrent creators are rechecked;
+existing indexes are accepted without delete or mapping replacement.
+
+A successful preflight confirms endpoint DNS/TCP reachability, index existence,
+the vector field/type/dimension mapping summary, and a numeric count. It does
+not prove document content, answer correctness, or source correctness. A 403,
+400, or other HTTP failure is reported only as a status and exception type. Do
+not paste or log any raw OpenSearch response.
+
+The local `document_loaders/sync_responses_cache.py` Ollama cache-sync script
+uses a local plain-HTTP OpenSearch path and cannot reach private AOSS. It remains
+incompatible with this cloud preflight and must not be used for cloud cache
+priming.
+
+Serverless clients load cached question metadata from the Cognito-protected
+`GET /cache/questions` route. The Lambda reads the vector store from the
+production graph's `backends.vector_store` entry. The route returns only up to
+100 deduplicated question records (`id` and `question`), not answers, sources,
+tokens, cookies, or session data. If the cache index exists but returns no
+records, the authenticated route returns HTTP 200 with `{"questions": []}`.
+Backend failures remain sanitized HTTP 500 responses. Local mode continues to
+use `GET /v1/cache/questions`.
+
+### 6e. Cloud cache priming preflight and approval gate
+
+Cloud cache priming is separate from the local-only
+`document_loaders/sync_responses_cache.py`. That loader uses Ollama/nomic
+embeddings and plain HTTP OpenSearch and must not write to the cloud cache. The
+cloud utility uses `BedrockClient` with the configured Titan embedding model
+(1536 dimensions), the production deterministic 1536-to-768 projection, and
+the SigV4 `OpenSearchClient` against the private AOSS collection. Run it from a
+VPC-connected environment with Bedrock access and AOSS data access for the
+operator's IAM principal. The endpoint must be HTTPS and end in
+`.aoss.amazonaws.com`.
+
+The utility reads an approved JSON file with a top-level `qa_pairs` list. It
+skips malformed, empty, unsafe, and logically duplicated rows and bounds each
+run to 1-100 rows. It is a read-only dry run by default. It does not create an
+index, call Bedrock, or write OpenSearch in that mode:
+
+```bash
+STAGE=dev uv run python scripts/prime_serverless_cache.py \
+  --source data/responses_with_sources.json --stage dev --limit 100
+```
+
+For an approved write, `STAGE` must match `--stage`; this binds the approval to
+the configured endpoint and cache index in that stage's operator environment.
+After the source, stage, VPC path, embedding configuration, and read-only
+preflight have been approved, writes require the exact stage-bound token. The
+write path may create only the missing cache index, never deletes or recreates
+indexes, omits explicit document IDs so Classic AOSS VECTORSEARCH assigns the
+physical IDs, and checks the deterministic logical key or exact question before
+embedding and inserting:
+
+```bash
+STAGE=dev uv run python scripts/prime_serverless_cache.py \
+  --source data/responses_with_sources.json --stage dev --limit 100 \
+  --write --approve PRIME_CACHE:dev
+```
+
+The utility logs counts and configuration metadata only. It does not log
+questions, answers, sources, credentials, tokens, or secrets. These procedures
+do not claim live vector or cache counts.
+
+### 6f. Indexing recovery preflight and approval gate
+
+Classic OpenSearch Serverless `VECTORSEARCH` collections reject caller-supplied
+ document IDs. Cloud KB writes therefore use generated IDs plus a stable logical
+chunk key in the document metadata. Local OpenSearch retains explicit-ID upserts.
+Analytics rows with zero or partial chunks are marked incomplete and remain
+retryable. Any operational re-drive must export the analytics table, perform
+read-only AOSS mapping/count checks, and receive explicit approval before
+reprocessing. No production re-drive is implicit in deployment.
+
+Run recovery from an authorized VPC-connected environment. The recovery utility
+is dry-run first and never deletes OpenSearch, manifest, S3, or analytics data.
+Use the matching stage and a bounded selection:
+
+```bash
+uv run python scripts/redrive_indexing.py \\
+  --stage dev --region us-east-1 --limit 20
+```
+
+Before any write, export a point-in-time backup of the stage analytics table and
+save the export ARN and read-only AOSS results with the change record. The AOSS
+preflight must confirm the Classic collection endpoint, the `rag-kb` mapping has
+the expected vector dimension and exact `chunk_key` field, and counts are
+recorded without requesting document `_source`:
+
+```bash
+aws dynamodb export-table-to-point-in-time \\
+  --region us-east-1 \\
+  --table-arn arn:aws:dynamodb:us-east-1:<account>:table/strands-rag-dev-analytics \\
+  --s3-bucket <approved-backup-bucket> \\
+  --s3-prefix recovery/dev/analytics
+awscurl --service aoss --region us-east-1 \\
+  "https://<classic-collection-id>.us-east-1.aoss.amazonaws.com/rag-kb/_mapping"
+awscurl --service aoss --region us-east-1 \\
+  "https://<classic-collection-id>.us-east-1.aoss.amazonaws.com/rag-kb/_count"
+```
+
+After the backup, preflight, and written approval for the named stage, run only
+a bounded approved selection. The approval token binds the approval to the
+stage-derived table and indexing Lambda:
+
+```bash
+uv run python scripts/redrive_indexing.py \\
+  --stage dev --region us-east-1 --limit 20 \\
+  --write --approve REDRIVE_INDEXING:dev
+```
+
+Write mode rejects `--table-name` and `--function-name` overrides. Those
+overrides are available only for read-only dry runs, so the stage-bound approval
+cannot scan one stage and invoke another stage's indexing Lambda. Legacy
+analytics rows without current status and chunk-count fields are excluded from
+approved selection and require manual reconciliation.
+
+The command asynchronously sends the selected original S3 records to the
+stage's indexing Lambda. It does not delete or replace existing documents; the
+chunk manifest and logical-key lookup prevent duplicate writes after an
+ambiguous AOSS response. Do not run this command until the stage, backup,
+preflight results, and selection have been approved.
+
+The REST API Gateway integration has a 29-second maximum synchronous wait. The
+chat Lambda's timeout is not a way to extend that limit. Session persistence is
+bounded by explicit DynamoDB connect/read timeouts and total attempts, and the
+handler skips a write near the Lambda deadline while returning the computed
+answer. Persistence failures and skips emit only sanitized numeric stage timing
+and error telemetry. Direct CloudWatch metric API publishing is kept off this
+request path; EMF logs provide the metric backstop. Cloud logs record request
+latency, cache-hit outcome, tier, and X-Ray stage boundaries without question
+text, answers, retrieved text, tokens, or secrets. If measured RAG latency cannot
+stay below 29 seconds, an asynchronous 202/polling contract is a separate design
+decision and must not be introduced silently.
+
+### 6f.1 Cloud timing gate and validation evidence
+
+The timing repair is validated locally first; these commands do not invoke AWS
+or claim production success:
+
+```bash
+uv run pytest tests/unit/test_agents/test_agentcore_observability.py tests/unit/test_agents/test_agentcore_history.py tests/unit/test_agents/test_agentcore_persistence.py tests/unit/test_tools/test_dynamodb_client.py tests/unit/test_tools/test_cloudwatch_answer_metrics.py
+uv run pytest tests/unit
+cd chatbots/react-chatbot && npm test -- --watchAll=false --runInBand && npm run build
+uv run ruff check src scripts tests && uv run ruff format --check src scripts tests && uv run mypy src scripts
+terraform -chdir=infrastructure/terraform fmt -check -recursive
+terraform -chdir=infrastructure/terraform init -backend=false
+terraform -chdir=infrastructure/terraform validate
+```
+
+After an approved deployment, use the request ID from the browser response to
+inspect sanitized CloudWatch records and X-Ray traces. Compare normal traffic
+p95/p99 for the end-to-end latency and the numeric stage fields against
+29,000 ms. A single request, a local run, or an unverified log query is not
+production performance evidence. Keep `POST /chat` synchronous until the
+measured p95/p99 decision is recorded; if it remains over the limit, design and
+approve a separate 202/status-polling migration.
+
+
 Upload documents to the documents bucket under the `documents/` prefix — this
 triggers the indexing Lambda (S3 ObjectCreated) which chunks, embeds via Bedrock,
 and indexes into `rag-kb`:
@@ -231,7 +566,14 @@ and indexes into `rag-kb`:
 aws s3 cp ./some-doc.pdf s3://<documents_bucket_id>/documents/
 ```
 
-### 6d. Build + deploy the React frontend
+For an S3-free, one-time import from local text files, run
+`scripts/ingest_serverless_opensearch.py` instead. It calls Bedrock Titan, applies
+the production projection, and writes directly to OpenSearch Serverless; it does
+not replace the Terraform-created bucket or the standard automatic-ingestion
+path. See [VECTORIZATION.md](VECTORIZATION.md#21a-serverless-direct-script-scriptsingest_serverless_opensearchpy)
+for its prerequisites and bypassed components.
+
+### 6f. Build + deploy the React frontend
 Build with the serverless env vars (so there are no localhost references and
 Cognito auth is enabled), then sync to the `frontend/` prefix and invalidate
 CloudFront:
@@ -252,34 +594,41 @@ DIST_ID=$(aws cloudfront list-distributions --query "DistributionList.Items[?Dom
 aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths '/*'
 ```
 
-### 6e. Sign in
-Sign-in uses Cognito managed login with invite-only sign-up. Admins create users
-with `aws cognito-idp admin-create-user`. The full flow, user management and
-troubleshooting are in [AUTHENTICATION.md](AUTHENTICATION.md).
+### 6g. Sign in
+After the rebuilt frontend is published and CloudFront is invalidated, an
+auth-enabled browser build redirects directly to Cognito managed login when it
+has no valid session. It uses the authorization-code flow with PKCE and returns
+to the exact CloudFront origin registered by Terraform; no separate Sign in
+button is rendered. Sign-in uses invite-only users. Admins create or recover
+users with the commands in [AUTHENTICATION.md](AUTHENTICATION.md), which also
+separates user-credential errors from callback configuration errors.
 
 ---
 
 ## 7. Known deviations / gotchas (carried from the build)
 
-1. **Terraform version floor**: `versions.tf` sets `required_version >= 1.5.0`
-   (design asked for >= 1.6.0) because the build environment had 1.5.7. Bump to
-   `>= 1.6.0` for CI/prod.
-2. **AWS provider pin**: pinned `~> 5.95` (design mentioned `~> 5.60`) to satisfy
-   the registry VPC module's `>= 5.79` floor. Still the 5.x line.
+1. **Terraform version floor**: `versions.tf` keeps `required_version >= 1.5.0`
+   for compatibility. Use Terraform 1.17.2 for validation and deployment when
+   available.
+2. **AWS provider pin**: pinned `~> 5.95` to satisfy the networking module's
+   `>= 5.79` floor. It remains on the 5.x line.
 3. **Bedrock embedding dimension**: Titan returns 1536-dim; the OpenSearch index
-   is 768-dim. A fixed projection (built-in, or a matrix from
-   `BEDROCK_PCA_MATRIX_URI`) reduces 1536→768. The built-in projection is a
-   random orthogonal matrix, not PCA. See [VECTORIZATION.md](VECTORIZATION.md)
-   for the full pipeline and the embedding-space constraints. If you change
-   embedding models, revisit this.
-4. **WAF rate limit**: Req 6.4 says "100 rps". API Gateway stage throttling is
-   the primary 100-rps enforcement; the WAF rate-based rule is defense-in-depth
-   over a 60s window (~6000 req/IP/min). Tune to taste.
-5. **Lambda packaging**: placeholder zip is used for validation. A real artifact
-   (step 4) is required before apply actually runs working functions.
-6. **No `terraform apply` has ever run** — the very first apply will create ~all
-   resources and may take a while (CloudFront + OpenSearch Serverless + Redis are
-   the slow ones).
+   is 768-dim. A fixed projection reduces 1536→768. See [VECTORIZATION.md](VECTORIZATION.md)
+   for the full pipeline and embedding-space constraints.
+4. **WAF rate limit**: API Gateway stage throttling is the primary 100-rps
+   enforcement; the WAF rate-based rule is defense-in-depth over a 60-second
+   window (~6000 requests per IP/minute).
+5. **Lambda packaging**: the finalized package is uploaded to a separate private,
+   encrypted, versioned S3 artifact bucket. The content-addressed object key and
+   matching hash update both functions without direct Lambda ZIP upload. Rebuild
+   and regenerate the saved plan whenever source, dependencies, or the package
+   hash changes.
+6. **API Gateway type**: the regional REST API preserves the no-Lambda MOCK
+   health response and API-stage WAF association. Explicit CORS preflights and
+   the named `default` stage are part of the public contract.
+7. **Partial failed deployments**: inspect remote state and the fresh saved plan
+   before approval. The failed HTTP API graph may be replaced, while completed
+   shared resources remain managed at their existing addresses.
 
 ---
 
@@ -310,7 +659,7 @@ infrastructure/terraform/
     ├── networking/     # VPC, subnets, VPC endpoints, security groups
     ├── data/           # DynamoDB tables, OpenSearch Serverless, ElastiCache Redis
     ├── compute/        # chat + indexing Lambdas, least-privilege IAM, secrets
-    ├── api/            # HTTP API Gateway, Cognito, WAF
-    ├── frontend/       # S3 (docs + SPA), CloudFront
+    ├── api/            # REST API, Cognito, explicit CORS, WAF
+    ├── frontend/       # S3 (documents + SPA), CloudFront
     └── observability/  # CloudWatch log groups, errors/total, guardrail-block, and scope-error alarms, X-Ray notes
 ```

@@ -77,6 +77,22 @@ resource "aws_cloudwatch_log_group" "indexing" {
   tags = merge(var.tags, { Name = "/aws/lambda/${var.indexing_function_name}" })
 }
 
+resource "aws_cloudwatch_log_group" "aoss_diagnostic" {
+  count             = var.aoss_diagnostic_function_name == null ? 0 : 1
+  name              = "/aws/lambda/${var.aoss_diagnostic_function_name}"
+  retention_in_days = var.log_retention_in_days
+
+  tags = merge(var.tags, { Name = "/aws/lambda/${var.aoss_diagnostic_function_name}" })
+}
+
+resource "aws_cloudwatch_log_group" "aoss_index_repair" {
+  count             = var.aoss_index_repair_function_name == null ? 0 : 1
+  name              = "/aws/lambda/${var.aoss_index_repair_function_name}"
+  retention_in_days = var.log_retention_in_days
+
+  tags = merge(var.tags, { Name = "/aws/lambda/${var.aoss_index_repair_function_name}" })
+}
+
 # ---------------------------------------------------------------------------
 # Optional SNS topic for alarm notifications. Subscriptions (email/Slack/etc.)
 # are managed out-of-band; this just gives the alarm somewhere to publish.

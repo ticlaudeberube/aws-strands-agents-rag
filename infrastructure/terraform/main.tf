@@ -58,7 +58,8 @@ module "data" {
   redis_security_group_id = module.networking.redis_security_group_id
   aoss_vpc_endpoint_id    = module.networking.vpc_endpoint_ids["aoss"]
 
-  redis_node_type = var.redis_node_type
+  redis_node_type           = var.redis_node_type
+  chunk_manifest_table_name = var.chunk_manifest_table_name
 
   tags = local.common_tags
 }
@@ -75,6 +76,41 @@ module "guardrails" {
   tags = local.common_tags
 }
 
+resource "aws_s3_bucket" "lambda_artifacts" {
+  bucket = "${local.name_prefix}-lambda-artifacts"
+  tags   = merge(local.common_tags, { Name = "${local.name_prefix}-lambda-artifacts" })
+}
+
+resource "aws_s3_bucket_versioning" "lambda_artifacts" {
+  bucket = aws_s3_bucket.lambda_artifacts.id
+  versioning_configuration { status = "Enabled" }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "lambda_artifacts" {
+  bucket = aws_s3_bucket.lambda_artifacts.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "lambda_artifacts" {
+  bucket                  = aws_s3_bucket.lambda_artifacts.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_ownership_controls" "lambda_artifacts" {
+  bucket = aws_s3_bucket.lambda_artifacts.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
 # ---------------------------------------------------------------------------
 # Compute (task 15.1) — Lambda chat + indexing functions and the least-privilege
 # IAM role/policies, VPC-attached to networking private subnets, wired to the
@@ -86,9 +122,24 @@ module "compute" {
 
   name_prefix = local.name_prefix
 
+  depends_on = [
+    aws_s3_bucket_versioning.lambda_artifacts,
+    aws_s3_bucket_server_side_encryption_configuration.lambda_artifacts,
+    aws_s3_bucket_public_access_block.lambda_artifacts,
+    aws_s3_bucket_ownership_controls.lambda_artifacts,
+  ]
+
   # Lambda packaging (CI artifact)
   lambda_package_path     = var.lambda_package_path
   lambda_source_code_hash = var.lambda_source_code_hash
+  cors_allow_origin       = "https://${module.frontend.cloudfront_domain}"
+
+  # Lambda packaging artifact bucket (private, encrypted, versioned)
+  lambda_artifact_bucket   = aws_s3_bucket.lambda_artifacts.id
+  enable_otel              = var.enable_otel
+  enable_aoss_diagnostics  = var.enable_aoss_diagnostics
+  enable_aoss_index_repair = var.enable_aoss_index_repair
+  stage                    = var.stage
 
   # Networking (Req 11.4)
   private_subnet_ids       = module.networking.private_subnet_ids
@@ -101,6 +152,9 @@ module "compute" {
   analytics_table_arn            = module.data.analytics_table_arn
   thresholds_table_name          = module.data.thresholds_table_name
   thresholds_table_arn           = module.data.thresholds_table_arn
+  chunk_manifest_table_name      = module.data.chunk_manifest_table_name
+  chunk_manifest_table_arn       = module.data.chunk_manifest_table_arn
+  opensearch_collection_name     = module.data.opensearch_collection_name
   opensearch_collection_arn      = module.data.opensearch_collection_arn
   opensearch_collection_endpoint = module.data.opensearch_collection_endpoint
   redis_primary_endpoint         = module.data.redis_primary_endpoint
@@ -126,10 +180,80 @@ module "compute" {
   tags = local.common_tags
 }
 
+# The diagnostic role is created by compute, so keep its AOSS data policy at
+# the root where it can depend on both the role and the collection without
+# creating a compute/data module cycle.
+resource "aws_opensearchserverless_access_policy" "aoss_diagnostic" {
+  count       = var.enable_aoss_diagnostics ? 1 : 0
+  name        = substr("${local.name_prefix}-aoss-diag", 0, 32)
+  type        = "data"
+  description = "Read-only AOSS metadata access for the VPC-only diagnostic Lambda."
+
+  policy = jsonencode([
+    {
+      Rules = [
+        {
+          ResourceType = "index"
+          Resource = [
+            "index/${module.data.opensearch_collection_name}/rag-kb",
+            "index/${module.data.opensearch_collection_name}/rag-cache",
+          ]
+          Permission = ["aoss:DescribeIndex", "aoss:ReadDocument"]
+        }
+      ]
+      Principal = [module.compute.aoss_diagnostic_role_arn]
+    }
+  ])
+}
+
+# The repair role is created by compute, so keep the mutating AOSS data policy
+# at the root where it can depend on both the role and collection.
+resource "aws_opensearchserverless_access_policy" "aoss_index_repair" {
+  count       = var.enable_aoss_index_repair ? 1 : 0
+  name        = substr("${local.name_prefix}-aoss-repair", 0, 32)
+  type        = "data"
+  description = "Scoped inspect/delete/create access for the dev-only AOSS index repair Lambda."
+
+  policy = jsonencode([
+    {
+      Rules = [
+        {
+          ResourceType = "index"
+          Resource = [
+            "index/${module.data.opensearch_collection_name}/rag-kb",
+            "index/${module.data.opensearch_collection_name}/rag-cache",
+          ]
+          Permission = [
+            "aoss:DescribeIndex",
+            "aoss:ReadDocument",
+            "aoss:DeleteIndex",
+            "aoss:CreateIndex",
+          ]
+        }
+      ]
+      Principal = [module.compute.aoss_index_repair_role_arn]
+    }
+  ])
+}
+
+# A repair Lambda is intentionally allowed only in dev. This precondition
+# rejects staging/prod plans instead of silently disabling the requested repair.
+resource "terraform_data" "aoss_index_repair_stage_guard" {
+  count = var.enable_aoss_index_repair ? 1 : 0
+  input = var.stage
+
+  lifecycle {
+    precondition {
+      condition     = var.stage == "dev"
+      error_message = "enable_aoss_index_repair=true is permitted only for the dev stage."
+    }
+  }
+}
+
 # ---------------------------------------------------------------------------
-# API (task 16.1) — API Gateway v2 HTTP API (POST /chat Lambda proxy,
-# GET /health MOCK), Cognito user pool + JWT authorizer, CORS, stage
-# throttling (100 rps), and a WAFv2 rate-limit web ACL on the stage.
+# API (task 16.1) — API Gateway REST API (POST /chat Lambda proxy,
+# GET /health MOCK), Cognito user-pool authorizer, explicit CORS preflight,
+# stage throttling (100 rps), and a WAFv2 rate-limit web ACL on the stage.
 # ---------------------------------------------------------------------------
 module "api" {
   source = "./modules/api"
@@ -138,9 +262,8 @@ module "api" {
   aws_region  = var.aws_region
 
   # Chat Lambda from the compute module (Req 6.1).
-  chat_function_name       = module.compute.chat_function_name
-  chat_function_arn        = module.compute.chat_function_arn
-  chat_function_invoke_arn = module.compute.chat_function_invoke_arn
+  chat_function_name = module.compute.chat_function_name
+  chat_function_arn  = module.compute.chat_function_arn
 
   # CORS origin (Req 6.5) and the Cognito OAuth callback/sign-out URL.
   cors_allow_origin = "https://${module.frontend.cloudfront_domain}"
@@ -177,8 +300,10 @@ module "observability" {
   stage       = var.stage
 
   # Lambda function names from the compute module (Req 11.1 / 12.3).
-  chat_function_name     = module.compute.chat_function_name
-  indexing_function_name = module.compute.indexing_function_name
+  chat_function_name              = module.compute.chat_function_name
+  indexing_function_name          = module.compute.indexing_function_name
+  aoss_diagnostic_function_name   = module.compute.aoss_diagnostic_function_name
+  aoss_index_repair_function_name = module.compute.aoss_index_repair_function_name
 
   tags = local.common_tags
 }

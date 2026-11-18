@@ -25,6 +25,16 @@ output "indexing_log_group_name" {
   value       = aws_cloudwatch_log_group.indexing.name
 }
 
+output "aoss_diagnostic_log_group_name" {
+  description = "Name of the optional AOSS diagnostic Lambda log group, or null when disabled."
+  value       = var.aoss_diagnostic_function_name == null ? null : aws_cloudwatch_log_group.aoss_diagnostic[0].name
+}
+
+output "aoss_index_repair_log_group_name" {
+  description = "Name of the optional AOSS index repair Lambda log group, or null when disabled."
+  value       = var.aoss_index_repair_function_name == null ? null : aws_cloudwatch_log_group.aoss_index_repair[0].name
+}
+
 output "log_group_names" {
   description = "Both Lambda log group names (chat + indexing)."
   value = [

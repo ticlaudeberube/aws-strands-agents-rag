@@ -1,9 +1,10 @@
 # Compute child module (task 15.1).
+# Compute child module (task 15.1).
 #
 # Provisions the serverless compute tier:
 #   - Two aws_lambda_function resources:
-#       * chat     -> handler "agentcore_handler.lambda_handler"  (src/agents)
-#       * indexing -> handler "indexing_handler.lambda_handler"   (src/indexing)
+#       * chat     -> handler "src.agents.agentcore_handler.lambda_handler"
+#       * indexing -> handler "src.indexing.indexing_handler.lambda_handler"
 #     Both run Python 3.12, 2048 MB, VPC-attached to the networking private
 #     subnets + the lambda security group, with X-Ray active tracing
 #     (Requirements 11.1, 11.4; X-Ray needed by Req 12.4 later).
@@ -18,15 +19,10 @@
 #   - The S3 ObjectCreated trigger for the indexing Lambda (aws_lambda_permission
 #     + aws_s3_bucket_notification) under the documents/ prefix (Req 9.1).
 #
-# PACKAGING (validates without real build artifacts):
-# The Lambda deployment zip is produced by CI (it bundles src/ plus the Python
-# dependencies). To keep this module validatable with no real artifact present,
-# we build a tiny placeholder zip from a committed placeholder source directory
-# via data.archive_file and feed its output_path/output_base64sha256 into both
-# functions. In CI the real zip is swapped in (e.g. by overriding
-# var.lambda_package_path / var.lambda_source_code_hash) before apply. The
-# archive_file keeps `filename` + `source_code_hash` always populated so
-# `terraform validate` and `plan` succeed without AWS access.
+# PACKAGING:
+# The finalized Lambda deployment zip is uploaded to the private S3 artifact
+# bucket below. A tiny placeholder remains only for no-artifact validation; a
+# deployment plan must always pass the real package path and matching digest.
 
 terraform {
   required_providers {
@@ -45,10 +41,12 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 locals {
-  chat_function_name     = "${var.name_prefix}-chat"
-  indexing_function_name = "${var.name_prefix}-indexing"
-  role_name              = "${var.name_prefix}-lambda-exec"
-  policy_name            = "${var.name_prefix}-lambda-least-privilege"
+  chat_function_name       = "${var.name_prefix}-chat"
+  indexing_function_name   = "${var.name_prefix}-indexing"
+  diagnostic_function_name = "${var.name_prefix}-aoss-diagnostic"
+  repair_function_name     = "${var.name_prefix}-aoss-index-repair"
+  role_name                = "${var.name_prefix}-lambda-exec"
+  policy_name              = "${var.name_prefix}-lambda-least-privilege"
 
   # Secrets Manager secret names referenced by the Lambda role (Req 10.1, 11.5).
   tavily_secret_name = "${var.name_prefix}/tavily-api-key"
@@ -59,7 +57,8 @@ locals {
   # OpenSearch + the analytics table, but passing the full set is harmless and
   # keeps a single source of truth.
   lambda_environment = {
-    DEPLOYMENT_MODE = "serverless"
+    DEPLOYMENT_MODE   = "serverless"
+    CORS_ALLOW_ORIGIN = var.cors_allow_origin
 
     # OpenSearch Serverless (Req 4.x)
     OPENSEARCH_ENDPOINT    = var.opensearch_collection_endpoint
@@ -71,9 +70,10 @@ locals {
     REDIS_PORT     = tostring(var.redis_port)
 
     # DynamoDB tables (Req 1.x, 9.x)
-    DYNAMODB_SESSION_TABLE    = var.session_table_name
-    DYNAMODB_ANALYTICS_TABLE  = var.analytics_table_name
-    DYNAMODB_THRESHOLDS_TABLE = var.thresholds_table_name
+    DYNAMODB_SESSION_TABLE        = var.session_table_name
+    DYNAMODB_ANALYTICS_TABLE      = var.analytics_table_name
+    DYNAMODB_THRESHOLDS_TABLE     = var.thresholds_table_name
+    DYNAMODB_CHUNK_MANIFEST_TABLE = var.chunk_manifest_table_name
 
     # Bedrock model IDs (Req 5.x)
     BEDROCK_INFERENCE_MODEL_ID = var.bedrock_inference_model_id
@@ -94,11 +94,7 @@ locals {
 }
 
 # ---------------------------------------------------------------------------
-# Lambda deployment package (placeholder).
-#
-# CI replaces this with the real build zip. The placeholder keeps `filename`
-# and `source_code_hash` populated so the configuration validates/plans with no
-# real artifact present. See the module header for the CI swap approach.
+# Lambda deployment package.
 # ---------------------------------------------------------------------------
 data "archive_file" "lambda_placeholder" {
   type        = "zip"
@@ -113,6 +109,26 @@ data "archive_file" "lambda_placeholder" {
 locals {
   lambda_package_path = coalesce(var.lambda_package_path, data.archive_file.lambda_placeholder.output_path)
   lambda_source_hash  = coalesce(var.lambda_source_code_hash, data.archive_file.lambda_placeholder.output_base64sha256)
+  lambda_package_key  = "lambda/${filesha256(local.lambda_package_path)}.zip"
+}
+
+resource "aws_s3_object" "lambda_package" {
+  bucket                 = var.lambda_artifact_bucket
+  key                    = local.lambda_package_key
+  source                 = local.lambda_package_path
+  source_hash            = local.lambda_source_hash
+  server_side_encryption = "AES256"
+
+  lifecycle {
+    precondition {
+      condition     = var.lambda_package_path != null && var.lambda_source_code_hash != null
+      error_message = "A finalized Lambda package path and matching hash are required for a deployment plan; the placeholder is validation-only."
+    }
+    precondition {
+      condition     = var.lambda_source_code_hash == null ? true : var.lambda_package_path == null ? false : var.lambda_source_code_hash == filebase64sha256(var.lambda_package_path)
+      error_message = "lambda_source_code_hash must match the SHA-256 digest of lambda_package_path."
+    }
+  }
 }
 
 # ---------------------------------------------------------------------------
@@ -169,7 +185,8 @@ resource "aws_iam_role" "lambda_exec" {
 # Permitted action set (Property 31):
 #   bedrock:InvokeModel
 #   dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem,
-#   dynamodb:DeleteItem, dynamodb:Query
+#   dynamodb:DeleteItem, dynamodb:Query (session/analytics)
+#   dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem (chunk manifest)
 #   elasticache:Connect
 #   aoss:APIAccessAll
 #   s3:GetObject, s3:ListBucket
@@ -222,7 +239,18 @@ data "aws_iam_policy_document" "lambda_least_privilege" {
     ]
   }
 
-  # ElastiCache data-plane connect (Req 3.x). elasticache:Connect does not
+  # Chunk manifest: lease and completion state for generated-ID AOSS writes.
+  statement {
+    sid    = "DynamoDBChunkManifest"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [var.chunk_manifest_table_arn]
+  }
+
   # support fine-grained resource scoping for cache connections, so "*" is the
   # resource (the ACTION remains within the permitted set — Property 31 scans
   # actions, not resources).
@@ -305,20 +333,21 @@ resource "aws_iam_role_policy_attachment" "lambda_xray_write" {
 }
 
 # ---------------------------------------------------------------------------
-# Lambda — chat handler (agentcore_handler.lambda_handler).
+# Lambda — chat handler (src.agents.agentcore_handler.lambda_handler).
 #   Memory 2048, timeout up to 120s, VPC-attached, X-Ray Active (Req 12.4).
 # ---------------------------------------------------------------------------
 resource "aws_lambda_function" "chat" {
   function_name = local.chat_function_name
   role          = aws_iam_role.lambda_exec.arn
-  handler       = "agentcore_handler.lambda_handler"
+  handler       = "src.agents.agentcore_handler.lambda_handler"
   runtime       = "python3.12"
   architectures = ["arm64"]
   memory_size   = var.lambda_memory_size
   timeout       = var.chat_timeout
 
-  filename         = local.lambda_package_path
-  source_code_hash = local.lambda_source_hash
+  s3_bucket         = var.lambda_artifact_bucket
+  s3_key            = aws_s3_object.lambda_package.key
+  s3_object_version = aws_s3_object.lambda_package.version_id
 
   vpc_config {
     subnet_ids         = var.private_subnet_ids
@@ -330,10 +359,10 @@ resource "aws_lambda_function" "chat" {
   }
 
   environment {
-    # ADOT auto-instrumentation: the exec wrapper (bundled by the
-    # aws-opentelemetry-distro dependency) instruments the handler so Strands
-    # agent/tool-call traces reach CloudWatch/X-Ray. Only the chat (agent)
-    # Lambda is instrumented; the indexing Lambda keeps the plain env set.
+    # ADOT auto-instrumentation is opt-in per stage. The wrapper is valid only
+    # when a compatible ADOT Lambda layer supplies /opt/otel-instrument; the
+    # aws-opentelemetry-distro package dependency does not provide that /opt
+    # layer path. X-Ray Active tracing remains independent of this setting.
     variables = var.enable_otel ? merge(local.lambda_environment, {
       AWS_LAMBDA_EXEC_WRAPPER = "/opt/otel-instrument"
     }) : local.lambda_environment
@@ -350,20 +379,21 @@ resource "aws_lambda_function" "chat" {
 }
 
 # ---------------------------------------------------------------------------
-# Lambda — indexing handler (indexing_handler.lambda_handler).
+# Lambda — indexing handler (src.indexing.indexing_handler.lambda_handler).
 #   Memory 2048, timeout up to 300s, VPC-attached, X-Ray Active.
 # ---------------------------------------------------------------------------
 resource "aws_lambda_function" "indexing" {
   function_name = local.indexing_function_name
   role          = aws_iam_role.lambda_exec.arn
-  handler       = "indexing_handler.lambda_handler"
+  handler       = "src.indexing.indexing_handler.lambda_handler"
   runtime       = "python3.12"
   architectures = ["arm64"]
   memory_size   = var.lambda_memory_size
   timeout       = var.indexing_timeout
 
-  filename         = local.lambda_package_path
-  source_code_hash = local.lambda_source_hash
+  s3_bucket         = var.lambda_artifact_bucket
+  s3_key            = aws_s3_object.lambda_package.key
+  s3_object_version = aws_s3_object.lambda_package.version_id
 
   vpc_config {
     subnet_ids         = var.private_subnet_ids

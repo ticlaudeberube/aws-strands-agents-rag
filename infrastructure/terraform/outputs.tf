@@ -42,6 +42,16 @@ output "thresholds_table_name" {
   value       = module.data.thresholds_table_name
 }
 
+output "chunk_manifest_table_name" {
+  description = "Name of the DynamoDB logical chunk manifest and lease table."
+  value       = module.data.chunk_manifest_table_name
+}
+
+output "chunk_manifest_table_arn" {
+  description = "ARN of the DynamoDB logical chunk manifest and lease table."
+  value       = module.data.chunk_manifest_table_arn
+}
+
 output "opensearch_collection_endpoint" {
   description = "OpenSearch Serverless collection endpoint (rag-kb / rag-cache indexes created at the app layer)."
   value       = module.data.opensearch_collection_endpoint
@@ -86,12 +96,26 @@ output "lambda_role_arn" {
   value       = module.compute.lambda_role_arn
 }
 
+output "aoss_diagnostic_function_name" {
+  description = "VPC-only AOSS diagnostic Lambda name when enabled."
+  value       = module.compute.aoss_diagnostic_function_name
+}
+
+output "aoss_index_repair_function_name" {
+  description = "Approval-gated dev-only AOSS index repair Lambda name when enabled."
+  value       = module.compute.aoss_index_repair_function_name
+}
+
+output "aoss_index_repair_function_arn" {
+  description = "Approval-gated dev-only AOSS index repair Lambda ARN when enabled."
+  value       = module.compute.aoss_index_repair_function_arn
+}
+
 # ---------------------------------------------------------------------------
-# API tier (task 16.1)
-# ---------------------------------------------------------------------------
+# API tier
 
 output "api_endpoint" {
-  description = "Base invoke URL of the HTTP API ($default stage). POST /chat and GET /health are served from here."
+  description = "Base invoke URL of the regional REST API default stage. POST /chat and GET /health are served from here."
   value       = module.api.api_endpoint
 }
 
@@ -141,6 +165,16 @@ output "observability_metric_namespace" {
 output "lambda_log_group_names" {
   description = "CloudWatch log group names for the chat and indexing Lambda functions."
   value       = module.observability.log_group_names
+}
+
+output "aoss_diagnostic_log_group_name" {
+  description = "Optional VPC-only AOSS diagnostic Lambda log group name, or null when disabled."
+  value       = module.observability.aoss_diagnostic_log_group_name
+}
+
+output "aoss_index_repair_log_group_name" {
+  description = "Optional AOSS index repair Lambda log group name, or null when disabled."
+  value       = module.observability.aoss_index_repair_log_group_name
 }
 
 output "alarm_sns_topic_arn" {

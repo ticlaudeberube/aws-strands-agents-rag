@@ -27,6 +27,18 @@ variable "indexing_function_name" {
   type        = string
 }
 
+variable "aoss_diagnostic_function_name" {
+  description = "Optional VPC-only AOSS diagnostic Lambda name."
+  type        = string
+  default     = null
+}
+
+variable "aoss_index_repair_function_name" {
+  description = "Optional approval-gated dev-only AOSS index repair Lambda name."
+  type        = string
+  default     = null
+}
+
 variable "log_retention_in_days" {
   description = "Retention period (days) for both Lambda CloudWatch log groups."
   type        = number

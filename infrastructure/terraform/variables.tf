@@ -22,15 +22,21 @@ variable "aws_region" {
 }
 
 variable "lambda_package_path" {
-  description = "Path to the Lambda deployment zip built by CI. When null, a placeholder archive is built so the module validates/plans without a real artifact."
+  description = "Absolute path to the finalized Lambda deployment zip uploaded to the stage's private S3 artifact bucket. Omit only for no-artifact validation."
   type        = string
   default     = null
 }
 
 variable "lambda_source_code_hash" {
-  description = "Base64 SHA-256 of the Lambda deployment zip (from CI). When null, the placeholder archive hash is used."
+  description = "Base64 SHA-256 of the finalized Lambda deployment zip. It must match lambda_package_path when supplied."
   type        = string
   default     = null
+}
+
+variable "enable_otel" {
+  description = "Enable the chat Lambda ADOT exec wrapper. Requires a compatible ADOT Lambda layer that provides /opt/otel-instrument."
+  type        = bool
+  default     = true
 }
 
 # ---------------------------------------------------------------------------
@@ -55,9 +61,12 @@ variable "bedrock_model_override" {
   default     = ""
 }
 
-# ---------------------------------------------------------------------------
-# Data-tier sizing (Requirement 11.2)
-# ---------------------------------------------------------------------------
+variable "chunk_manifest_table_name" {
+  description = "Suffix for the DynamoDB logical chunk manifest and lease table."
+  type        = string
+  default     = "chunk-manifest"
+}
+
 
 variable "redis_node_type" {
   description = "ElastiCache Redis node type (e.g. cache.t4g.small, cache.r6g.large)."
@@ -101,6 +110,18 @@ variable "az_count" {
     condition     = var.az_count >= 2 && var.az_count <= 3
     error_message = "az_count must be between 2 and 3."
   }
+}
+
+variable "enable_aoss_diagnostics" {
+  description = "Create the VPC-only read-only AOSS diagnostic Lambda. Keep false outside dev."
+  type        = bool
+  default     = false
+}
+
+variable "enable_aoss_index_repair" {
+  description = "Create the approval-gated VPC-only AOSS index repair Lambda. Dev only and disabled by default."
+  type        = bool
+  default     = false
 }
 
 variable "tags" {

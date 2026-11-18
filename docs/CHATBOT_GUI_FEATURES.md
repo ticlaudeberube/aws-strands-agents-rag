@@ -12,8 +12,44 @@ The React chat UI is a frontend for the Strands RAG API. It supports:
 - cache toggling behavior
 - web search triggering
 - API health/status handling
+- automatic Cognito managed-login redirect in deployed auth mode
 
-## Core chat behavior
+## Authentication behavior
+
+In a deployed build with authentication enabled:
+
+- **Signing in:** On an ordinary page load without a valid session, the app
+  immediately redirects to Cognito managed login. It does not show a separate
+  sign-in button.
+- **Signing in state:** While the browser is leaving for Cognito, the app shows
+  a redirecting status and disables chat input.
+- **Signed-in state:** After the authorization-code + PKCE callback succeeds,
+  the app enables chat and shows **Logout**. The ID token remains in memory.
+- **Callback error:** If Cognito returns an error or the callback cannot produce
+  a session, the app shows an error without redirecting repeatedly. This points
+  to callback/client configuration or an incomplete Cognito flow, not an invalid
+  password by itself.
+- **Local mode:** When the serverless API URL is not configured, auth is off and
+  the local unauthenticated behavior is unchanged.
+
+### Cloud timing and errors
+
+Serverless chat keeps the existing synchronous `POST /chat` browser contract.
+API Gateway REST integrations allow at most 29,000 ms; the longer Lambda
+execution timeout does not change that limit. A cloud 4xx is an authentication
+or request problem. A sanitized 5xx is a backend/dependency problem, and the
+browser should show the generic error while operators use its request ID in
+CloudWatch/X-Ray. Cloud logs measure validation, history, routing, persistence,
+Bedrock/Guardrail, Redis, and OpenSearch stages numerically without logging
+questions, answers, retrieved text, tokens, cookies, credentials, or
+authorization values. A 202/status-polling flow is a future, approval-gated
+contract decision only if measured cloud p95/p99 remains above the limit.
+
+The cloud cached-question drawer uses the authenticated `GET /cache/questions`
+route and receives bounded question metadata, not answers or sources. Loading,
+empty, and sanitized error states are distinct; an empty drawer does not prove
+the production semantic-cache index has no records.
+
 
 ### Message sending
 
@@ -100,8 +136,11 @@ The frontend checks backend health and exposes runtime status in the UI. This in
 - health-check status updates
 - A visible warning when the API is reachable but the local vector DB is unavailable;
   knowledge-base search and persistent cached questions will not be available
-- The answered-questions drawer and its toggle are hidden when no cached
-  questions are available
+- The local answered-questions drawer and its toggle are hidden when no cached
+  questions are available. Serverless mode shows loading, empty, or sanitized
+  error states while the Cognito-protected cloud question list loads.
+- Cloud question selection submits through the authenticated `/chat` route;
+  local selection keeps the local full-response cache endpoint.
 - web-search capability state from the backend
 
 ## Useful validation note

@@ -1,7 +1,14 @@
 import React from 'react';
 import './CachedResponsesList.css';
 
-function CachedResponsesList({ cachedResponses, onSelectResponse, isCollapsed, onToggleCollapse }) {
+function CachedResponsesList({
+  cachedResponses,
+  onSelectResponse,
+  isCollapsed,
+  onToggleCollapse,
+  status = 'ready',
+  errorMessage = '',
+}) {
 
   const getTimingLabel = (timing) => {
     if (!timing || !timing.total_time_ms) return '';
@@ -13,7 +20,15 @@ function CachedResponsesList({ cachedResponses, onSelectResponse, isCollapsed, o
   return (
     <div className={`cached-responses-sidebar`}>
       <div className="responses-list">
-        {cachedResponses.length === 0 ? (
+        {status === 'loading' ? (
+          <div className="empty-state" role="status">
+            <p>Loading cached questions...</p>
+          </div>
+        ) : status === 'error' ? (
+          <div className="empty-state" role="alert">
+            <p>{errorMessage || 'Cached questions are temporarily unavailable.'}</p>
+          </div>
+        ) : cachedResponses.length === 0 ? (
           <div className="empty-state">
             <p>No cached responses yet</p>
             <small>Responses will appear here</small>
@@ -31,15 +46,6 @@ function CachedResponsesList({ cachedResponses, onSelectResponse, isCollapsed, o
               <button
                 className="response-button"
                 onClick={() => {
-                  console.log('===== CLICKED RESPONSE =====');
-                  console.log('Full response object:', JSON.stringify(response, null, 2));
-                  console.log('response.id:', response.id);
-                  console.log('response.question:', response.question);
-                  console.log('response.answer:', response.answer);
-                  console.log('response.answer type:', typeof response.answer);
-                  console.log('response.answer length:', response.answer ? response.answer.length : 'undefined');
-                  console.log('All keys in response:', Object.keys(response));
-                  console.log('=============================');
                   onSelectResponse(response);
                   onToggleCollapse();
                 }}

@@ -77,7 +77,6 @@ function ChatInput({ onSendMessage, disabled, placeholder, webSearchEnabled }) {
     }
 
     setInputError(''); // Clear any previous errors
-    console.log(`[ChatInput] Sending sanitized message with forceWebSearch=${forceWebSearch}:`, sanitized);
     onSendMessage(sanitized, forceWebSearch);
     setInput('');
     setForceWebSearch(false);  // Reset after sending

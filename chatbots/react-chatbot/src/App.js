@@ -60,6 +60,8 @@ function App() {
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [bypassCache, setBypassCache] = useState(false);
   const [cachedResponses, setCachedResponses] = useState([]);
+  const [cacheStatus, setCacheStatus] = useState('idle');
+  const [cacheError, setCacheError] = useState('');
   const [cacheDrawerOpen, setCacheDrawerOpen] = useState(false);
   const messagesEndRef = useRef(null);
   const [authStatus, setAuthStatus] = useState(isAuthEnabled() ? 'checking' : 'disabled');
@@ -89,6 +91,7 @@ function App() {
     const init = async () => {
       // Serverless mode: establish a Cognito session (silent refresh) before
       // hitting the API. No-op in local mode where auth is disabled.
+      let canLoadCache = !isAuthEnabled();
       if (isAuthEnabled()) {
         try {
           const startup = await startAuthSession({
@@ -98,6 +101,7 @@ function App() {
           });
           if (!cancelled && startup.status === 'signedIn') {
             setAuthStatus('signedIn');
+            canLoadCache = true;
           } else if (!cancelled && startup.status === 'callbackError') {
             setAuthStatus('error');
             setAuthError(startup.error);
@@ -115,7 +119,7 @@ function App() {
       }
       if (!cancelled) {
         checkApiStatus();
-        if (!isServerlessMode()) {
+        if (canLoadCache) {
           loadCachedResponses();
         }
       }
@@ -223,19 +227,45 @@ function App() {
   }, []);
 
   const loadCachedResponses = async () => {
+    const serverless = isServerlessMode();
+    setCacheStatus('loading');
+    setCacheError('');
     try {
-      // Fetch just the questions list (lightweight)
-      const response = await fetch(`${API_BASE_URL}/v1/cache/questions`);
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Cached questions loaded:', data);
-        if (data.questions && Array.isArray(data.questions)) {
-          // Store questions, answers will be loaded on demand
-          setCachedResponses(data.questions);
-        }
+      // Fetch just the questions list (lightweight). Cloud requests stay behind
+      // the Cognito-authenticated API; local mode keeps its existing endpoint.
+      const response = await (serverless
+        ? authFetch(`${API_BASE_URL}/cache/questions`, { method: 'GET' })
+        : fetch(`${API_BASE_URL}/v1/cache/questions`));
+      if (!response.ok) {
+        throw new Error('Cached questions request failed.');
       }
+      const data = await response.json();
+      if (!Array.isArray(data.questions)) {
+        throw new Error('Cached questions response was invalid.');
+      }
+
+      // Keep only the metadata needed by the list and local response lookup.
+      const questions = data.questions
+        .filter((item) => item && typeof item === 'object' && typeof item.question === 'string')
+        .map((item) => ({
+          id: item.id == null ? '' : String(item.id),
+          question: item.question.trim(),
+        }))
+        .filter((item) => item.question);
+      setCachedResponses(questions);
+      setCacheStatus(questions.length > 0 ? 'ready' : 'empty');
     } catch (error) {
-      console.error('Could not load cached questions from server:', error);
+      const message = serverless
+        ? 'Cached questions are temporarily unavailable.'
+        : 'Could not load cached questions from server.';
+      setCachedResponses([]);
+      setCacheError(message);
+      setCacheStatus('error');
+      if (serverless) {
+        console.error('[cache] Cached question list unavailable.');
+      } else {
+        console.error(message, error);
+      }
     }
   };
 
@@ -371,15 +401,8 @@ function App() {
 
             // Extract sources if present in this chunk
             if (data.sources) {
-              console.log('📚 Sources field present:', {
-                isArray: Array.isArray(data.sources),
-                length: data.sources?.length,
-                type: typeof data.sources,
-                sample: JSON.stringify(data.sources).substring(0, 200)
-              });
               if (Array.isArray(data.sources)) {
                 console.log('📚 Sources received:', data.sources.length, 'sources');
-                console.log('📚 Sources content:', data.sources);
                 sourcesRef.current = data.sources;
               } else {
                 console.warn('⚠️ Sources is not an array:', typeof data.sources);
@@ -411,11 +434,11 @@ function App() {
                     // ALWAYS update sources if available (critical for system messages)
                     if (sourcesRef.current && sourcesRef.current.length > 0) {
                       newMessages[messageIndex].sources = [...sourcesRef.current]; // Use spread to ensure new array reference
-                      console.log('📚 Sources updated in message:', sourcesRef.current);
+                      console.log('📚 Sources updated in message:', sourcesRef.current.length);
 
                       // Special handling for system messages - don't show as text content if it's a system warning
                       const hasSystemMessage = sourcesRef.current.some(s => s.source_type === 'system_message');
-                      console.log('🔍 System message check:', { hasSystemMessage, sources: sourcesRef.current.map(s => s.source_type) });
+                      console.log('🔍 System message check:', { hasSystemMessage });
                       if (hasSystemMessage) {
                         // For system messages, the text should be empty since content comes from sources
                         newMessages[messageIndex].text = '';
@@ -457,7 +480,7 @@ function App() {
 
           const chunk = decoder.decode(value, { stream: true });
           chunkCount++;
-          console.log(`📦 Raw chunk #${chunkCount} (${chunk.length} bytes):`, chunk.substring(0, 150).replace(/\n/g, '\\n'));
+          console.log(`📦 Response chunk #${chunkCount} (${chunk.length} bytes)`);
           const lines = chunk.split('\n');
           console.log(`   Split into ${lines.length} lines`);
 
@@ -540,7 +563,6 @@ function App() {
             sourcesType: typeof sourcesRef.current,
             sourcesIsArray: Array.isArray(sourcesRef.current),
             textLength: finalText.length,
-            firstSource: sourcesRef.current?.[0]
           });
 
           // Use response_type from API instead of guessing based on timing
@@ -577,6 +599,11 @@ function App() {
       }
     } catch (error) {
       console.error('Error:', error);
+      // Cloud errors are already sanitized by serverlessChat. Do not replace
+      // them with local Ollama diagnostics.
+      const serverlessError = isServerlessMode()
+        ? `❌ Cloud request failed: ${String(error?.message || 'The cloud API returned an error.')}`
+        : null;
       // TODO: Implement structured GlobalErrorResponse parsing
       // Currently shows generic errors. Should parse and display:
       // - error_code: VALIDATION_MIN_LENGTH, SECURITY_SCRIPT_INJECTION, etc.
@@ -590,7 +617,7 @@ function App() {
         if (messageIndex !== -1) {
           // Use the same generic error message as when no response is generated
           console.warn('[NETWORK_ERROR] API request failed. Check server and Ollama status');
-          const genericErrorMessage =
+          const genericErrorMessage = serverlessError ||
             '❌ No response generated.\n\n' +
             'This can happen if:\n' +
             '1. Ollama model is not running\n' +
@@ -621,29 +648,32 @@ function App() {
 
   const handleSelectCachedResponse = async (response) => {
     const questionText = String(response.question || '').trim();
-    console.log('Selected cached question ID:', response.id);
-    console.log('Bypass cache active:', bypassCache);
+    if (!questionText) return;
 
-    // If bypass cache is enabled, send as fresh query instead of loading cached answer
+    // Cloud cache entries expose metadata only. Re-submit the question through
+    // the authenticated chat route so the server performs the cache lookup.
+    if (isServerlessMode()) {
+      handleSendMessage(questionText);
+      return;
+    }
+
+    // Local mode keeps its existing bypass and full-response endpoint behavior.
     if (bypassCache) {
-      console.log('🚫 Bypass cache enabled - sending as fresh query:', questionText);
+      console.log('🚫 Bypass cache enabled - sending as fresh query');
       handleSendMessage(questionText);
       return;
     }
 
     try {
-      // Fetch the full response data from backend endpoint
       const fullResponseData = await fetch(`${API_BASE_URL}/v1/cache/responses/${response.id}`);
       if (!fullResponseData.ok) {
         throw new Error(`Failed to fetch response: ${fullResponseData.status}`);
       }
 
-      // Endpoint now returns { answer, sources, response_type, metadata }
       const responseData = await fullResponseData.json();
 
       // Handle empty cached answers - re-ask the question instead
       if (!responseData.answer || responseData.answer.trim() === '') {
-        console.log('⚠️ Cached response has empty answer - re-asking question with web search fallback');
         handleSendMessage(questionText);
         return;
       }
@@ -651,8 +681,6 @@ function App() {
       const answerText = responseData.answer;
       const sources = responseData.sources || [];
       const responseType = responseData.response_type || 'cached';
-
-      console.log('Fetched cached response:', { answerText, sources, responseType });
 
       // Ensure answerText is always a string to prevent "[object Object]" errors
       const safeAnswerText = typeof answerText === 'string' ? answerText :
@@ -667,14 +695,12 @@ function App() {
           sources: sources,
           timing: createTimingData(
             responseData.metadata?.response_time || 0,
-            "cached",
+            responseType,
             true
           )
         }
       );
 
-      console.log('User message:', userMessage);
-      console.log('Assistant message:', assistantMessage);
       setMessages((prev) => [...prev, userMessage, assistantMessage]);
     } catch (error) {
       console.error('Error loading cached response:', error);
@@ -771,13 +797,15 @@ function App() {
               onClearChat={handleClearChat}
             />
 
-            {cachedResponses.length > 0 && (
-              <div className={`cache-drawer ${cacheDrawerOpen ? 'open' : 'closed'}`}>
+            {(cachedResponses.length > 0 || (isServerlessMode() && cacheStatus !== 'idle')) && (
+              <div className={`cache-drawer ${cacheDrawerOpen || (isServerlessMode() && cacheStatus !== 'ready') ? 'open' : 'closed'}`}>
                 <CachedResponsesList
                   cachedResponses={cachedResponses}
                   onSelectResponse={handleSelectCachedResponse}
                   isCollapsed={false}
                   onToggleCollapse={handleToggleCacheDrawer}
+                  status={cacheStatus}
+                  errorMessage={cacheError}
                 />
               </div>
             )}

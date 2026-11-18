@@ -28,7 +28,7 @@ describe('Cognito auth startup', () => {
   });
 
   test('does not redirect when a valid session exists', async () => {
-    const ensureSignedIn = jest.fn().mockResolvedValue('access-token');
+    const ensureSignedIn = jest.fn().mockResolvedValue('id-token');
     const redirectToSignIn = jest.fn();
 
     await expect(
@@ -38,12 +38,12 @@ describe('Cognito auth startup', () => {
         redirectToSignIn,
         callbackUrl: 'https://chat.example.com/',
       })
-    ).resolves.toEqual({ status: 'signedIn', token: 'access-token' });
+    ).resolves.toEqual({ status: 'signedIn', token: 'id-token' });
     expect(redirectToSignIn).not.toHaveBeenCalled();
   });
 
   test('stays signed in for a callback URL when a valid session exists', async () => {
-    const ensureSignedIn = jest.fn().mockResolvedValue('access-token');
+    const ensureSignedIn = jest.fn().mockResolvedValue('id-token');
     const redirectToSignIn = jest.fn();
 
     await expect(
@@ -53,7 +53,7 @@ describe('Cognito auth startup', () => {
         redirectToSignIn,
         callbackUrl: 'https://chat.example.com/?code=callback-code&state=state',
       })
-    ).resolves.toEqual({ status: 'signedIn', token: 'access-token' });
+    ).resolves.toEqual({ status: 'signedIn', token: 'id-token' });
     expect(redirectToSignIn).not.toHaveBeenCalled();
   });
 

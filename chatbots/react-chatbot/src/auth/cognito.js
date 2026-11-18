@@ -9,7 +9,7 @@
 // code path / initial bundle unless auth is actually enabled.
 
 import { authConfig, isAuthEnabled } from '../config/api';
-import { setAccessToken, clearAccessToken } from './tokenStore';
+import { setIdToken, clearIdToken } from './tokenStore';
 
 let configurationPromise;
 
@@ -74,16 +74,16 @@ export async function configureAuth() {
 }
 
 /**
- * Fetch the current session and refresh the in-memory access token.
+ * Fetch the current session and refresh the in-memory ID token.
  *
  * Implements Requirement 7.5: if the current token is expired/invalid Amplify
  * transparently uses the Cognito refresh token. We pass `forceRefresh` so an
- * expired access token is actively exchanged. If no valid session can be
- * produced (refresh token also invalid/absent) the in-memory token is cleared
- * and `null` is returned so the caller can redirect to sign-in.
+ * expired ID token is actively exchanged. If no valid session can be produced
+ * (refresh token also invalid/absent) the in-memory token is cleared and `null`
+ * is returned so the caller can redirect to sign-in.
  *
  * @param {{ forceRefresh?: boolean }} [opts]
- * @returns {Promise<string | null>} the fresh access token, or null if unavailable
+ * @returns {Promise<string | null>} the fresh ID token, or null if unavailable
  */
 export async function refreshAccessToken(opts = {}) {
   if (!isAuthEnabled()) return null;
@@ -92,9 +92,9 @@ export async function refreshAccessToken(opts = {}) {
     await configureAuth();
     const { fetchAuthSession } = await import('aws-amplify/auth');
     const session = await fetchAuthSession({ forceRefresh: Boolean(opts.forceRefresh) });
-    const token = session?.tokens?.accessToken?.toString();
+    const token = session?.tokens?.idToken?.toString();
     if (token) {
-      setAccessToken(token);
+      setIdToken(token);
       return token;
     }
   } catch (err) {
@@ -102,12 +102,12 @@ export async function refreshAccessToken(opts = {}) {
     console.warn('[auth] Unable to refresh Cognito session:', err?.message || err);
   }
 
-  clearAccessToken();
+  clearIdToken();
   return null;
 }
 
 /**
- * Ensure we have a usable access token, performing an initial (non-forced)
+ * Ensure we have a usable ID token, performing an initial (non-forced)
  * session fetch if the in-memory store is empty. Used on app start.
  * @returns {Promise<string | null>}
  */
@@ -121,7 +121,7 @@ export async function ensureSignedIn() {
  */
 export async function redirectToSignIn() {
   if (!isAuthEnabled()) return;
-  clearAccessToken();
+  clearIdToken();
   await configureAuth();
   const { signInWithRedirect } = await import('aws-amplify/auth');
   await signInWithRedirect();
@@ -135,6 +135,6 @@ export async function signOut() {
     const { signOut: amplifySignOut } = await import('aws-amplify/auth');
     await amplifySignOut();
   } finally {
-    clearAccessToken();
+    clearIdToken();
   }
 }

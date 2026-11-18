@@ -5,14 +5,14 @@
 //     No Authorization header is added, so existing local-dev flows are
 //     completely unchanged.
 //   * Serverless mode (auth enabled):
-//       1. Attach the in-memory JWT as `Authorization: Bearer <token>`.
+//       1. Attach the in-memory Cognito ID token as `Authorization: Bearer <token>`.
 //       2. If the request comes back 401 (expired/invalid token), attempt a
 //          single forced refresh via the Cognito refresh token, then retry once.
 //       3. If the refresh fails (refresh token invalid/absent), redirect the
 //          user to the Cognito sign-in page.
 
 import { isAuthEnabled } from '../config/api';
-import { getAccessToken } from './tokenStore';
+import { getIdToken } from './tokenStore';
 import { refreshAccessToken, redirectToSignIn } from './cognito';
 
 /**
@@ -43,7 +43,7 @@ export async function authFetch(input, init = {}) {
   }
 
   // Ensure we have a token up front; refresh non-forced if the store is empty.
-  let token = getAccessToken();
+  let token = getIdToken();
   if (!token) {
     token = await refreshAccessToken({ forceRefresh: false });
   }

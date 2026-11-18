@@ -1,3 +1,21 @@
+jest.mock('aws-amplify', () => ({
+  Amplify: { configure: jest.fn() },
+}));
+
+jest.mock('aws-amplify/auth/cognito', () => ({
+  cognitoUserPoolsTokenProvider: { setKeyValueStorage: jest.fn() },
+}));
+
+jest.mock('aws-amplify/utils', () => ({
+  sharedInMemoryStorage: {},
+}));
+
+jest.mock('aws-amplify/auth', () => ({
+  fetchAuthSession: jest.fn(),
+  signInWithRedirect: jest.fn(),
+  signOut: jest.fn(),
+}));
+
 describe('Cognito Auth configuration', () => {
   const ORIGINAL_ENV = process.env;
 
@@ -7,6 +25,8 @@ describe('Cognito Auth configuration', () => {
     process.env.REACT_APP_USER_POOL_ID = 'us-east-1_pool';
     process.env.REACT_APP_USER_POOL_CLIENT_ID = 'client-id';
     process.env.REACT_APP_COGNITO_DOMAIN = 'https://login.example.auth.us-east-1.amazoncognito.com/';
+    process.env.REACT_APP_API_URL = 'https://api.example.com/default';
+    jest.clearAllMocks();
   });
 
   afterAll(() => {
@@ -33,6 +53,23 @@ describe('Cognito Auth configuration', () => {
         },
       },
     });
+  });
+
+  test('uses the ID token from the session for API authorization', async () => {
+    const { fetchAuthSession } = require('aws-amplify/auth');
+    fetchAuthSession.mockResolvedValue({
+      tokens: {
+        idToken: { toString: () => 'id-token' },
+        accessToken: { toString: () => 'wrong-token-type' },
+      },
+    });
+
+    const { refreshAccessToken } = require('./cognito');
+    await expect(refreshAccessToken()).resolves.toBe('id-token');
+
+    const { getIdToken } = require('./tokenStore');
+    expect(getIdToken()).toBe('id-token');
+    expect(fetchAuthSession).toHaveBeenCalledWith({ forceRefresh: false });
   });
 
   test('reports missing Hosted UI settings instead of silently enabling broken auth', () => {

@@ -2,9 +2,6 @@ import React from 'react';
 import './SourcesList.css';
 
 function SourcesList({ sources, timing }) {
-  // Debug logging
-  console.log('SourcesList received:', { type: typeof sources, isArray: Array.isArray(sources), length: sources?.length, sources });
-
   if (!sources || !Array.isArray(sources) || sources.length === 0) {
     return null;
   }

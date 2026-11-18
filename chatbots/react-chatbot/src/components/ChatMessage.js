@@ -9,16 +9,6 @@ function ChatMessage({ message }) {
   const systemMessages = message.sources?.filter(s => s.source_type === 'system_message') || [];
   const nonSystemSources = message.sources?.filter(s => s.source_type !== 'system_message') || [];
 
-  // Debug logging for system messages
-  if (!isUser && systemMessages.length > 0) {
-    console.log('🎯 ChatMessage: System message detected!', {
-      messageId: message.id,
-      systemMessages: systemMessages,
-      messageText: message.text,
-      allSources: message.sources
-    });
-  }
-
   // Check if message contains error content (these keep original style)
   // const isErrorMessage = message.text && (
   //   message.text.includes('❌') ||
@@ -56,17 +46,6 @@ function ChatMessage({ message }) {
     }
   };
 
-  // Debug logging
-  if (message.role === 'assistant' && message.id >= 3) {
-    console.log('ChatMessage rendering assistant message:', {
-      id: message.id,
-      responseType: responseType,
-      hasSources: message.sources && message.sources.length > 0,
-      sourceTypes: message.sources?.map(s => s.source_type) || [],
-      text_length: message.text ? String(message.text).length : 'N/A',
-    });
-  }
-
   return (
     <div
       className={`chat-message ${isUser ? 'user' : 'assistant'}`}
@@ -96,7 +75,6 @@ function ChatMessage({ message }) {
 
               // Handle case where message.text might be an object (prevents "[object Object]")
               if (typeof displayText === 'object' && displayText !== null) {
-                console.warn('ChatMessage: message.text is an object, converting to string:', displayText);
                 displayText = JSON.stringify(displayText, null, 2);
               } else if (displayText === null || displayText === undefined) {
                 displayText = '(No content)';

@@ -2,7 +2,7 @@ digraph StrandsRagArchitecture {
   // Service symbols use bundled PNG renders of the official AWS Architecture Icons;
   // matching original SVG assets are kept under docs/assets/aws-architecture/icons.
   graph [
-    imagepath="docs/assets/aws-architecture/icons"
+    imagepath="docs/assets/aws-architecture"
     bgcolor="#FFFFFF"
     color="#D5DBDB"
     fontname="Arial"
@@ -39,20 +39,20 @@ digraph StrandsRagArchitecture {
     style="rounded"
     margin=22
 
-    browser [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#879596"><TR><TD BGCOLOR="#232F3E"><IMG SRC="users.png" SCALE="TRUE"/></TD><TD BGCOLOR="#232F3E"><FONT COLOR="white"><B>USER</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFFFFF">Browser / SPA</TD></TR></TABLE>>]
+    browser [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#879596"><TR><TD BGCOLOR="#232F3E"><IMG SRC="icons/users.png" SCALE="TRUE"/></TD><TD BGCOLOR="#232F3E"><FONT COLOR="white"><B>USER</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFFFFF">Browser / SPA</TD></TR></TABLE>>]
 
     subgraph cluster_edge {
       label="Edge, frontend, identity, and API"
       color="#B7C1C8"
       style="rounded"
       penwidth=1.2
-      frontend [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="amazon-cloud-front.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>Amazon CloudFront</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">Distribution E396PGKL9XA204<BR/>HTTPS SPA · Origin Access Control</TD></TR></TABLE>>]
-      cognito [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#DD344C"><TR><TD BGCOLOR="#DD344C"><IMG SRC="amazon-cognito.png" SCALE="TRUE"/></TD><TD BGCOLOR="#DD344C"><FONT COLOR="white"><B>Amazon Cognito</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF1F2">strands-rag-dev-users<BR/>managed login · JWT tokens</TD></TR></TABLE>>]
-      api [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#8C4FFF"><TR><TD BGCOLOR="#8C4FFF"><IMG SRC="amazon-api-gateway.png" SCALE="TRUE"/></TD><TD BGCOLOR="#8C4FFF"><FONT COLOR="white"><B>Amazon API Gateway</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F3EEFF">Regional REST API<BR/>strands-rag-dev-api · default stage<BR/>/chat · /cache/questions · /health · CORS OPTIONS</TD></TR></TABLE>>]
-      waf [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#D97706"><TR><TD BGCOLOR="#D97706"><IMG SRC="aws-waf.png" SCALE="TRUE"/></TD><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>AWS WAFv2</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF7E6">strands-rag-dev-waf<BR/>not associated in live inspection</TD></TR></TABLE>>]
+      frontend [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="icons/amazon-cloud-front.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>Amazon CloudFront</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">Distribution E396PGKL9XA204<BR/>HTTPS SPA · Origin Access Control</TD></TR></TABLE>>]
+      cognito [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#DD344C"><TR><TD BGCOLOR="#DD344C"><IMG SRC="icons/amazon-cognito.png" SCALE="TRUE"/></TD><TD BGCOLOR="#DD344C"><FONT COLOR="white"><B>Amazon Cognito</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF1F2">strands-rag-dev-users<BR/>managed login · JWT tokens</TD></TR></TABLE>>]
+      api [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#8C4FFF"><TR><TD BGCOLOR="#8C4FFF"><IMG SRC="icons/amazon-api-gateway.png" SCALE="TRUE"/></TD><TD BGCOLOR="#8C4FFF"><FONT COLOR="white"><B>Amazon API Gateway</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F3EEFF">Regional REST API<BR/>strands-rag-dev-api · default stage<BR/>/chat · /cache/questions · /health · CORS OPTIONS</TD></TR></TABLE>>]
+      waf [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#D97706"><TR><TD BGCOLOR="#D97706"><IMG SRC="icons/aws-waf.png" SCALE="TRUE"/></TD><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>AWS WAFv2</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF7E6">strands-rag-dev-waf<BR/>API Gateway default stage association</TD></TR></TABLE>>]
     }
 
-    frontend_bucket [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#7AA116"><TR><TD BGCOLOR="#7AA116"><IMG SRC="amazon-simple-storage-service.png" SCALE="TRUE"/></TD><TD BGCOLOR="#7AA116"><FONT COLOR="white"><B>Amazon S3</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F3F8E8">strands-rag-dev-documents<BR/>private bucket · /frontend origin<BR/>documents/ ingestion prefix</TD></TR></TABLE>>]
+    frontend_bucket [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#7AA116"><TR><TD BGCOLOR="#7AA116"><IMG SRC="icons/amazon-simple-storage-service.png" SCALE="TRUE"/></TD><TD BGCOLOR="#7AA116"><FONT COLOR="white"><B>Amazon S3</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F3F8E8">strands-rag-dev-documents<BR/>private bucket · /frontend origin<BR/>documents/ ingestion prefix</TD></TR></TABLE>>]
 
     subgraph cluster_vpc {
       label="VPC 10.0.0.0/16 · private subnets us-east-1a / us-east-1b"
@@ -64,9 +64,9 @@ digraph StrandsRagArchitecture {
         label="Lambda compute · VPC-attached"
         color="#B7C1C8"
         style="rounded,dashed"
-        chat [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="aws-lambda.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>AWS Lambda</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">strands-rag-dev-chat<BR/>Strands graph · chat handler</TD></TR></TABLE>>]
-        indexing [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="aws-lambda.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>AWS Lambda</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">strands-rag-dev-indexing<BR/>documents/ indexer</TD></TR></TABLE>>]
-        cacheprime [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="aws-lambda.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>AWS Lambda</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">strands-rag-dev-aoss-cache-prime<BR/>dev operator path</TD></TR></TABLE>>]
+        chat [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="icons/aws-lambda.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>AWS Lambda</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">strands-rag-dev-chat<BR/>Strands graph · chat handler</TD></TR></TABLE>>]
+        indexing [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="icons/aws-lambda.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>AWS Lambda</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">strands-rag-dev-indexing<BR/>documents/ indexer</TD></TR></TABLE>>]
+        cacheprime [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#ED7100"><TR><TD BGCOLOR="#ED7100"><IMG SRC="icons/aws-lambda.png" SCALE="TRUE"/></TD><TD BGCOLOR="#ED7100"><FONT COLOR="white"><B>AWS Lambda</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF4E5">strands-rag-dev-aoss-cache-prime<BR/>dev operator path</TD></TR></TABLE>>]
       }
 
       subgraph cluster_endpoints {
@@ -80,26 +80,26 @@ digraph StrandsRagArchitecture {
         aoss_ep [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#147EB3"><TR><TD BGCOLOR="#147EB3"><FONT COLOR="white"><B>OpenSearch Serverless</B></FONT></TD></TR><TR><TD BGCOLOR="#EAF5FB">managed VPC endpoint<BR/>vpce-0dbb8fdf42119daf1</TD></TR></TABLE>>]
       }
 
-      redis [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#C925D1"><TR><TD BGCOLOR="#C925D1"><IMG SRC="amazon-elasti-cache.png" SCALE="TRUE"/></TD><TD BGCOLOR="#C925D1"><FONT COLOR="white"><B>Amazon ElastiCache</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FCEBFD">Redis replication group<BR/>3 × cache.t4g.small<BR/>TLS + at-rest encryption</TD></TR></TABLE>>]
+      redis [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#C925D1"><TR><TD BGCOLOR="#C925D1"><IMG SRC="icons/amazon-elasti-cache.png" SCALE="TRUE"/></TD><TD BGCOLOR="#C925D1"><FONT COLOR="white"><B>Amazon ElastiCache</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FCEBFD">Redis replication group<BR/>3 × cache.t4g.small<BR/>TLS + at-rest encryption</TD></TR></TABLE>>]
     }
 
-    bedrock [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#759C3E"><TR><TD BGCOLOR="#759C3E"><IMG SRC="amazon-bedrock.png" SCALE="TRUE"/></TD><TD BGCOLOR="#759C3E"><FONT COLOR="white"><B>Amazon Bedrock</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F1F7E8">inference + Titan embeddings<BR/>Guardrail: strands-rag-dev-guardrail</TD></TR></TABLE>>]
-    aoss [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#232F3E"><TR><TD BGCOLOR="#232F3E"><IMG SRC="amazon-open-search-service.png" SCALE="TRUE"/></TD><TD BGCOLOR="#232F3E"><FONT COLOR="white"><B>Amazon OpenSearch Serverless</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#EEF1F2">collection: rag-vectors<BR/>VECTORSEARCH · ACTIVE<BR/><FONT COLOR="#9A3412">logical indexes rag-kb / rag-cache: runtime-created, not verified</FONT></TD></TR></TABLE>>]
-    ddb [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#4053D6"><TR><TD BGCOLOR="#4053D6"><IMG SRC="amazon-dynamo-db.png" SCALE="TRUE"/></TD><TD BGCOLOR="#4053D6"><FONT COLOR="white"><B>Amazon DynamoDB</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#EEF0FF">sessions · analytics<BR/>thresholds · chunk-manifest</TD></TR></TABLE>>]
-    secrets [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#DD344C"><TR><TD BGCOLOR="#DD344C"><IMG SRC="aws-secrets-manager.png" SCALE="TRUE"/></TD><TD BGCOLOR="#DD344C"><FONT COLOR="white"><B>AWS Secrets Manager</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF1F2">Tavily + Redis credentials</TD></TR></TABLE>>]
+    bedrock [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#759C3E"><TR><TD BGCOLOR="#759C3E"><IMG SRC="icons/amazon-bedrock.png" SCALE="TRUE"/></TD><TD BGCOLOR="#759C3E"><FONT COLOR="white"><B>Amazon Bedrock</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F1F7E8">inference + Titan embeddings<BR/>Guardrail: strands-rag-dev-guardrail</TD></TR></TABLE>>]
+    aoss [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#232F3E"><TR><TD BGCOLOR="#232F3E"><IMG SRC="icons/amazon-open-search-service.png" SCALE="TRUE"/></TD><TD BGCOLOR="#232F3E"><FONT COLOR="white"><B>Amazon OpenSearch Serverless</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#EEF1F2">collection: rag-vectors<BR/>VECTORSEARCH · ACTIVE<BR/><FONT COLOR="#9A3412">logical indexes rag-kb / rag-cache: runtime-created, not verified</FONT></TD></TR></TABLE>>]
+    ddb [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#4053D6"><TR><TD BGCOLOR="#4053D6"><IMG SRC="icons/amazon-dynamo-db.png" SCALE="TRUE"/></TD><TD BGCOLOR="#4053D6"><FONT COLOR="white"><B>Amazon DynamoDB</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#EEF0FF">sessions · analytics<BR/>thresholds · chunk-manifest</TD></TR></TABLE>>]
+    secrets [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#DD344C"><TR><TD BGCOLOR="#DD344C"><IMG SRC="icons/aws-secrets-manager.png" SCALE="TRUE"/></TD><TD BGCOLOR="#DD344C"><FONT COLOR="white"><B>AWS Secrets Manager</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF1F2">Tavily + Redis credentials</TD></TR></TABLE>>]
 
     subgraph cluster_observability {
       label="Observability · observed"
       color="#B7C1C8"
       style="rounded,dashed"
-      logs [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#759C3E"><TR><TD BGCOLOR="#759C3E"><IMG SRC="amazon-cloud-watch.png" SCALE="TRUE"/></TD><TD BGCOLOR="#759C3E"><FONT COLOR="white"><B>Amazon CloudWatch Logs</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F1F7E8">3 Lambda log groups · 14-day retention</TD></TR></TABLE>>]
-      alarms [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#D97706"><TR><TD BGCOLOR="#D97706"><IMG SRC="amazon-cloud-watch.png" SCALE="TRUE"/></TD><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>CloudWatch alarms</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF7E6">3 alarms · no SNS action observed</TD></TR></TABLE>>]
-      xray [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#8C4FFF"><TR><TD BGCOLOR="#8C4FFF"><IMG SRC="aws-x-ray.png" SCALE="TRUE"/></TD><TD BGCOLOR="#8C4FFF"><FONT COLOR="white"><B>AWS X-Ray</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F3EEFF">Lambda tracing: Active</TD></TR></TABLE>>]
+      logs [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#759C3E"><TR><TD BGCOLOR="#759C3E"><IMG SRC="icons/amazon-cloud-watch.png" SCALE="TRUE"/></TD><TD BGCOLOR="#759C3E"><FONT COLOR="white"><B>Amazon CloudWatch Logs</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F1F7E8">3 Lambda log groups · 14-day retention</TD></TR></TABLE>>]
+      alarms [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#D97706"><TR><TD BGCOLOR="#D97706"><IMG SRC="icons/amazon-cloud-watch.png" SCALE="TRUE"/></TD><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>CloudWatch alarms</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#FFF7E6">3 alarms · no SNS action observed</TD></TR></TABLE>>]
+      xray [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#8C4FFF"><TR><TD BGCOLOR="#8C4FFF"><IMG SRC="icons/aws-x-ray.png" SCALE="TRUE"/></TD><TD BGCOLOR="#8C4FFF"><FONT COLOR="white"><B>AWS X-Ray</B></FONT></TD></TR><TR><TD COLSPAN="2" BGCOLOR="#F3EEFF">Lambda tracing: Active</TD></TR></TABLE>>]
     }
 
     callout_aoss [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#D97706"><TR><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>Observed discrepancy</B></FONT></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#FFF7E6">AOSS network policy returned<BR/>AllowFromPublic=true and source VPCE<BR/>vpce-00d09aa6e8bc055f8. This differs<BR/>from active endpoint vpce-0dbb8fdf42119daf1.<BR/><B>Private-only access is unconfirmed.</B></TD></TR></TABLE>>]
 
-    callout_waf [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#D97706"><TR><TD BGCOLOR="#D97706"><FONT COLOR="white"><B>Observed discrepancy</B></FONT></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#FFF7E6">WAF WebACL exists, but<BR/>ListResourcesForWebACL returned no<BR/>association. CloudFront has no WebACL ID.<BR/><B>Association is unconfirmed.</B></TD></TR></TABLE>>]
+    callout_waf [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#147EB3"><TR><TD BGCOLOR="#147EB3"><FONT COLOR="white"><B>Observed scope note</B></FONT></TD></TR><TR><TD ALIGN="LEFT" BGCOLOR="#EAF5FB">The WAF WebACL is attached to the<BR/>API Gateway default stage.<BR/>CloudFront has no WebACL ID, so it is<BR/><B>not associated with CloudFront.</B></TD></TR></TABLE>>]
 
     // Main user path and observed data paths.
     browser -> frontend [label="HTTPS"]
@@ -143,7 +143,7 @@ digraph StrandsRagArchitecture {
     indexing -> xray [style=dashed]
     cacheprime -> xray [style=dashed]
 
-    api -> waf [style=dashed, color="#D97706", fontcolor="#9A3412", label="Terraform intent; live association unconfirmed"]
+    api -> waf [color="#D97706", fontcolor="#9A3412", label="confirmed API Gateway default stage association"]
     aoss -> callout_aoss [style=dashed, color="#D97706", arrowhead=none]
     waf -> callout_waf [style=dashed, color="#D97706", arrowhead=none]
 

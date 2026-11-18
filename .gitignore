@@ -159,4 +159,6 @@ document_loaders/milvus_docs/**
 **/test-results/**
 .playwright-mcp/**
 .env.serverless-local
-.agents/tasks/**
+# Agent task artifacts are local-only and must never be committed
+.agents/tasks/
+review.*

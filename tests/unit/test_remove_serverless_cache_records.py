@@ -112,3 +112,18 @@ def test_delete_requires_confirmation_and_explicit_dev(capsys: pytest.CaptureFix
 def test_valid_question_is_never_a_target() -> None:
     assert all(record.question != PROTECTED_QUESTION for record in TARGET_RECORDS)
     assert all(record.id != "1%3A0%3Avalid-milvus" for record in TARGET_RECORDS)
+
+
+def test_incomplete_success_response_blocks_all_deletes() -> None:
+    client = _FakeClient(_matching_documents())
+
+    def incomplete_get(*, index: str, id: str) -> dict[str, Any]:
+        return {"_id": id, "_source": {"question": client.client.documents[id]}}
+
+    client.client.get = incomplete_get  # type: ignore[method-assign]
+
+    report = remove_records(client, delete=True)
+
+    assert report["status"] == "blocked"
+    assert all(result["reason"] == "incomplete_response" for result in report["results"])
+    assert client.client.delete_calls == []

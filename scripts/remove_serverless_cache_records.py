@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from dotenv import load_dotenv
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
@@ -129,8 +131,15 @@ def verify_targets(client: Any) -> list[dict[str, Any]]:
             results.append(result)
             continue
 
-        if not isinstance(response, dict) or response.get("found") is False:
-            result["status"] = "missing"
+        if not isinstance(response, dict):
+            result.update({"status": "mismatch", "reason": "incomplete_response"})
+            results.append(result)
+            continue
+        if response.get("found") is not True:
+            if response.get("found") is False:
+                result["status"] = "missing"
+            else:
+                result.update({"status": "mismatch", "reason": "incomplete_response"})
             results.append(result)
             continue
         if response.get("_id") != record.id:
@@ -255,6 +264,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        # Settings intentionally has safe local defaults, so load the repository
+        # dotenv file before resolving the documented cloud configuration.
+        load_dotenv(dotenv_path=_REPO_ROOT / ".env", override=False)
         from src.config.settings import get_settings
 
         settings = get_settings()

@@ -111,6 +111,21 @@ output "aoss_index_repair_function_arn" {
   value       = module.compute.aoss_index_repair_function_arn
 }
 
+output "aoss_cache_prime_function_name" {
+  description = "Approval-gated dev-only AOSS cache-prime Lambda name when enabled."
+  value       = module.compute.aoss_cache_prime_function_name
+}
+
+output "aoss_cache_prime_function_arn" {
+  description = "Approval-gated dev-only AOSS cache-prime Lambda ARN when enabled."
+  value       = module.compute.aoss_cache_prime_function_arn
+}
+
+output "aoss_cache_prime_role_arn" {
+  description = "Dedicated dev-only AOSS cache-prime Lambda role ARN when enabled."
+  value       = module.compute.aoss_cache_prime_role_arn
+}
+
 # ---------------------------------------------------------------------------
 # API tier
 
@@ -175,6 +190,11 @@ output "aoss_diagnostic_log_group_name" {
 output "aoss_index_repair_log_group_name" {
   description = "Optional AOSS index repair Lambda log group name, or null when disabled."
   value       = module.observability.aoss_index_repair_log_group_name
+}
+
+output "aoss_cache_prime_log_group_name" {
+  description = "Optional AOSS cache-prime Lambda log group name, or null when disabled."
+  value       = module.observability.aoss_cache_prime_log_group_name
 }
 
 output "alarm_sns_topic_arn" {

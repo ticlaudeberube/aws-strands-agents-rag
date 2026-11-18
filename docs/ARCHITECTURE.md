@@ -77,7 +77,7 @@ historical.
 
 The three-node flow is not Strands' multi-agent graph. `create_rag_graph` in the same file builds the node and edge definitions in project code. Retrieval, caching, grounding, web fallback, and answer generation call the project's own clients (`OllamaClient` or `BedrockClient`) directly. No Strands tool or `@tool` function is used.
 
-**AgentCore** is an AWS managed service for running agents, with runtime, memory, gateway, and identity features. This project does not deploy it. The Terraform deploys the Lambda handler (`agentcore_handler.lambda_handler`) directly. The name remains in the handler filename, in the Docker Compose project name (`agentcore-rag`), and in the `bedrock-agentcore` MCP server, which gives Kiro access to AgentCore documentation and resources during development.
+**AgentCore** is an AWS managed service for running agents, with runtime, memory, gateway, and identity features. This project does not deploy it. The Terraform deploys the Lambda handler (`src.agents.agentcore_handler.lambda_handler`) directly. The source package keeps the handler in `src/agents/agentcore_handler.py`; the name remains in the Docker Compose project name (`agentcore-rag`) and in the `bedrock-agentcore` MCP server, which gives Kiro access to AgentCore documentation and resources during development.
 
 ## Local mode
 
@@ -94,7 +94,7 @@ AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the Terraform-deploye
 Terraform-defined stack. The initial cloud deployment is still pending; see
 [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
 
-- API Gateway HTTP API, with Cognito JWT authorization for chat requests
+- Regional API Gateway REST API, with Cognito user-pool authorization for chat requests
 - VPC-attached chat and document-indexing Lambda functions
 - Bedrock for inference and embeddings
 - OpenSearch Serverless for vector search
@@ -113,17 +113,20 @@ flowchart LR
     subgraph edge["Frontend, identity, and API"]
       cf["Amazon CloudFront<br/>HTTPS SPA"]
       apiwaf["AWS WAFv2<br/>regional rate limit"]
-      apigw["API Gateway v2<br/>HTTP API"]
+      apigw["API Gateway<br/>regional REST API<br/>default stage"]
       cognito["Amazon Cognito<br/>Managed login + User Pool"]
       health["GET /health<br/>mock response"]
       chatroute["POST /chat<br/>JWT required"]
     end
 
-    frontendbucket[("Amazon S3<br/>private bucket<br/>frontend/ + documents/")]
+    frontendbucket[("Amazon S3<br/>private frontend/documents bucket")]
+    artifactbucket[("Amazon S3<br/>private Lambda artifact bucket<br/>encrypted + versioned")]
 
     subgraph vpc["VPC · private multi-AZ subnets · no NAT or IGW"]
       chat["AWS Lambda<br/>chat / RAG graph"]
       indexing["AWS Lambda<br/>document indexing"]
+      diagnostic["AWS Lambda<br/>private AOSS diagnostic<br/>inspect-only · opt-in"]
+      cacheprime["AWS Lambda<br/>private cache prime<br/>dev-only · opt-in"]
       redis[("Amazon ElastiCache<br/>Redis · TLS")]
       aossvpce["AOSS interface<br/>VPC endpoint"]
       bedrockvpce["Bedrock Runtime interface<br/>VPC endpoint"]
@@ -139,6 +142,8 @@ flowchart LR
     thresholdsddb[("DynamoDB<br/>runtime thresholds")]
     secrets["AWS Secrets Manager<br/>Tavily + Redis credentials"]
     iam["IAM Lambda execution role<br/>least-privilege policies"]
+    diagnosticiam["IAM diagnostic role<br/>AOSS read-only data access"]
+    cacheprimeiam["IAM cache-prime role<br/>rag-cache + Titan only"]
     logs["Amazon CloudWatch Logs<br/>Lambda log groups"]
     metrics["Amazon CloudWatch Metrics<br/>StrandsRAG / stage"]
     xray["AWS X-Ray<br/>active tracing"]
@@ -147,7 +152,7 @@ flowchart LR
 
     cf -->|"OAC · frontend/ only"| frontendbucket
     user -->|"HTTPS · SPA"| cf
-    user -->|"Sign in button · redirect"| cognito
+    user -->|"Automatic redirect"| cognito
     cognito -->|"Hosted sign-in · OAuth callback + tokens"| cf
     user -->|"HTTPS API request"| apiwaf
     apiwaf -->|"WAF-associated API stage"| apigw
@@ -156,16 +161,23 @@ flowchart LR
     chatroute --> chat
 
     frontendbucket -->|"ObjectCreated · documents/"| indexing
+    artifactbucket -. "content-addressed ZIP" .-> chat
+    artifactbucket -. "content-addressed ZIP" .-> indexing
+    artifactbucket -. "content-addressed ZIP" .-> diagnostic
+    artifactbucket -. "content-addressed ZIP" .-> cacheprime
     indexing -->|"read uploaded object"| s3vpce
     s3vpce --> frontendbucket
 
     chat -->|"cache · TLS 6379"| redis
     chat -->|"vector / hybrid search"| aossvpce
     indexing -->|"embeddings + index writes"| aossvpce
+    diagnostic -->|"read-only index metadata/counts"| aossvpce
+    cacheprime -->|"Titan embeddings + ID-less cache writes"| aossvpce
     aossvpce --> opensearch
 
     chat --> bedrockvpce
     indexing --> bedrockvpce
+    cacheprime --> bedrockvpce
     bedrockvpce -->|"inference, embeddings, guardrail"| bedrock
 
     chat --> ddbvpce
@@ -180,29 +192,74 @@ flowchart LR
 
     chat -. execution role .-> iam
     indexing -. execution role .-> iam
+    diagnostic -. separate execution role .-> diagnosticiam
+    cacheprime -. separate execution role .-> cacheprimeiam
     chat -. logs .-> logs
     indexing -. logs .-> logs
+    diagnostic -. logs .-> logs
+    cacheprime -. logs .-> logs
     chat -. custom metrics .-> metrics
     indexing -. custom metrics .-> metrics
     chat -. active tracing .-> xray
     indexing -. active tracing .-> xray
+    diagnostic -. active tracing .-> xray
+    cacheprime -. active tracing .-> xray
     metrics --> alarm
     alarm -. optional action .-> sns
   end
 ```
 
-Solid arrows show request, event, or data paths; dotted arrows show IAM or
-observability relationships. API Gateway's health route is a public mock
-integration and does not invoke Lambda. The S3 bucket blocks public access:
-CloudFront's origin access control reads only `frontend/`, while S3 object
-creation under `documents/` invokes the indexing Lambda. Lambda traffic to
-Bedrock, OpenSearch Serverless, Secrets Manager, S3, and DynamoDB uses the VPC
-endpoints shown; Redis is reached directly inside the VPC. Redis and
-OpenSearch are not publicly reachable. The frontend has no username/password
-form: its sign-in button redirects to Cognito managed login, which returns to
+The REST API's health route is a public mock integration and does not invoke
+Lambda. The named `default` stage is protected by the regional WAF web ACL, and
+stage throttling provides the 100-rps control. The Lambda deployment ZIP is
+uploaded to a separate encrypted, versioned, public-blocked S3 artifact bucket;
+its content-addressed object is used by both functions. The frontend/documents
+bucket remains separate: CloudFront's origin access control reads only
+`frontend/`, while S3 object creation under `documents/` invokes the indexing
+Lambda. Lambda traffic to Bedrock, OpenSearch Serverless, Secrets Manager, S3,
+and DynamoDB uses the VPC endpoints shown; Redis is reached directly inside the
+VPC. Redis and OpenSearch are not publicly reachable. The optional AOSS diagnostic Lambda uses the same private subnets, security group, artifact ZIP, AOSS
+endpoint, CloudWatch Logs, and active X-Ray path, but has a separate role with
+only AOSS metadata/count permissions. The dev-only cache-prime Lambda uses the
+same private VPC path and package but a separate role scoped to `rag-cache` and
+Titan v1 embeddings. It accepts only a bounded packaged source and exact
+approval token, performs no delete/recreate, and is invoked through the AWS
+control plane. Neither operator Lambda is connected to API Gateway or has a
+public invoke permission. The frontend has no username/password
+form: an unauthenticated browser session redirects to Cognito managed login,
+which returns to
 the registered frontend callback. Sign-up is invite-only. See [AUTHENTICATION.md](AUTHENTICATION.md) for the
 sign-in flow, user management and token handling. Local development bypasses auth entirely, with no Cognito
 sign-in and no JWT check.
+
+The synchronous cloud chat path records sanitized numeric timings for validation,
+DynamoDB history and persistence, graph/RAG routing, and the available Bedrock,
+Guardrail, Redis, and OpenSearch calls. Session persistence uses bounded
+DynamoDB connect/read timeouts and total attempts. The handler checks Lambda's
+remaining time before starting a write and fails open when the reserve is too
+small or a write times out, preserving the computed response. CloudWatch
+receives stage duration and stage-error metrics through EMF logging; direct
+CloudWatch metric API publishing stays off the request critical path. Logs
+contain no question text, answers, retrieved text, tokens, cookies, credentials,
+or authorization values. The REST API Gateway integration limit is 29,000 ms,
+independent of the Lambda timeout, so this persistence guard does not remove the
+API Gateway synchronous ceiling. The browser contract remains synchronous while
+normal cloud p95/p99 measurements are collected. A 202/status-polling queue is a
+separately approved future migration, not an automatic timeout fix. Existing
+evidence is deployment history and local validation unless a qualified
+CloudWatch/X-Ray measurement says otherwise.
+
+
+Both AWS Lambda functions use active X-Ray tracing, which does not depend on
+ADOT. The Terraform `enable_otel` setting separately controls the chat Lambda's
+`AWS_LAMBDA_EXEC_WRAPPER` variable. The wrapper may be enabled only after a
+compatible ADOT Lambda layer is attached and verified to provide
+`/opt/otel-instrument`; adding `aws-opentelemetry-distro` to the ZIP does not
+create that `/opt` path. The dev stage sets `enable_otel = false` because the
+deployed dev functions have no such layer. The chat and indexing functions
+therefore start without the wrapper in dev while both retain X-Ray Active
+tracing. Staging and production keep the existing default of `true` and need
+the compatible layer before deployment.
 
 ### Bedrock Guardrails
 

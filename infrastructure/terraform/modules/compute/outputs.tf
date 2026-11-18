@@ -60,6 +60,21 @@ output "aoss_index_repair_role_arn" {
   value       = var.enable_aoss_index_repair ? var.aoss_index_repair_role_arn : null
 }
 
+output "aoss_cache_prime_function_name" {
+  description = "Approval-gated dev-only AOSS cache-prime Lambda name, or null when disabled."
+  value       = var.enable_aoss_cache_prime ? aws_lambda_function.aoss_cache_prime[0].function_name : null
+}
+
+output "aoss_cache_prime_function_arn" {
+  description = "Approval-gated dev-only AOSS cache-prime Lambda ARN, or null when disabled."
+  value       = var.enable_aoss_cache_prime ? aws_lambda_function.aoss_cache_prime[0].arn : null
+}
+
+output "aoss_cache_prime_role_arn" {
+  description = "ARN of the dedicated dev-only AOSS cache-prime Lambda role, or null when disabled."
+  value       = var.enable_aoss_cache_prime ? var.aoss_cache_prime_role_arn : null
+}
+
 output "chat_function_invoke_arn" {
   description = "Invoke ARN of the chat handler Lambda function (used by API Gateway AWS_PROXY integration)."
   value       = aws_lambda_function.chat.invoke_arn

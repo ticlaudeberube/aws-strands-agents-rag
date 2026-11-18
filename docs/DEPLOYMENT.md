@@ -427,43 +427,84 @@ use `GET /v1/cache/questions`.
 Cloud cache priming is separate from the local-only
 `document_loaders/sync_responses_cache.py`. That loader uses Ollama/nomic
 embeddings and plain HTTP OpenSearch and must not write to the cloud cache. The
-cloud utility uses `BedrockClient` with the configured Titan embedding model
-(1536 dimensions), the production deterministic 1536-to-768 projection, and
-the SigV4 `OpenSearchClient` against the private AOSS collection. Run it from a
-VPC-connected environment with Bedrock access and AOSS data access for the
-operator's IAM principal. The endpoint must be HTTPS and end in
-`.aoss.amazonaws.com`.
+cloud path uses Bedrock Titan (`amazon.titan-embed-text-v1`, 1536 dimensions),
+the deterministic 1536-to-768 projection, and Classic AOSS ID-less writes.
+These embedding spaces are incompatible even though both indexes are 768
+dimensional.
 
-The utility reads an approved JSON file with a top-level `qa_pairs` list. It
-skips malformed, empty, unsafe, and logically duplicated rows and bounds each
-run to 1-100 rows. It is a read-only dry run by default. It does not create an
-index, call Bedrock, or write OpenSearch in that mode:
+Build the package before planning the optional Lambda. The package must include
+the handler and its fixed source file:
 
 ```bash
-STAGE=dev uv run python scripts/prime_serverless_cache.py \
-  --source data/responses_with_sources.json --stage dev --limit 100
+infrastructure/lambda/build_lambda_package.sh
+unzip -l infrastructure/lambda/dist/lambda.zip | grep -E 'src/cache_prime/cache_prime_handler.py|data/responses_with_sources.json'
 ```
 
-For an approved write, `STAGE` must match `--stage`; this binds the approval to
-the configured endpoint and cache index in that stage's operator environment.
-After the source, stage, VPC path, embedding configuration, and read-only
-preflight have been approved, writes require the exact stage-bound token. The
-write path may create only the missing cache index, never deletes or recreates
-indexes, omits explicit document IDs so Classic AOSS VECTORSEARCH assigns the
-physical IDs, and checks the deterministic logical key or exact question before
-embedding and inserting:
+The cache-prime Lambda is disabled by default. It is a separate VPC-attached
+dev-only function with a dedicated role, retained log group, Active X-Ray, the
+existing private subnets/security group, and no API Gateway route or
+`aws_lambda_permission`. It has AOSS data access only to `rag-cache`, Titan v1
+`InvokeModel`, and no delete, DynamoDB, Secrets Manager, Redis, or user-traffic
+permissions. Enabling staging, prod, or a region other than `us-east-1` fails a
+Terraform precondition:
 
 ```bash
-STAGE=dev uv run python scripts/prime_serverless_cache.py \
-  --source data/responses_with_sources.json --stage dev --limit 100 \
-  --write --approve PRIME_CACHE:dev
+terraform -chdir=infrastructure/terraform plan \
+  -var-file=environments/dev.tfvars \
+  -var='enable_aoss_cache_prime=true' \
+  -var "lambda_package_path=$REPO/infrastructure/lambda/dist/lambda.zip" \
+  -var "lambda_source_code_hash=$(cat "$REPO/infrastructure/lambda/dist/lambda.zip.sha256")"
 ```
 
-The utility logs counts and configuration metadata only. It does not log
-questions, answers, sources, credentials, tokens, or secrets. These procedures
-do not claim live vector or cache counts.
+Before an approved write, run the existing read-only diagnostic and record its
+sanitized endpoint, mapping, and count result. Record the change approval and
+preflight attestation string `AOSS_PREFLIGHT:dev`. The Lambda's closed payload
+accepts only the packaged selector `responses_with_sources`, a limit from 1 to
+100, the exact approval token `PRIME_CACHE:dev`, and the stage `dev`:
+
+```json
+{
+  "action": "prime",
+  "stage": "dev",
+  "source": "responses_with_sources",
+  "limit": 100,
+  "approval": "PRIME_CACHE:dev",
+  "preflight_attestation": "AOSS_PREFLIGHT:dev"
+}
+```
+
+Inspect and dry-run payloads are non-mutating. They use the same stage, source,
+and limit but omit approval fields:
+
+```json
+{"action":"inspect","stage":"dev","source":"responses_with_sources","limit":100}
+{"action":"dry_run","stage":"dev","source":"responses_with_sources","limit":100}
+```
+
+The local utility remains a no-network validator by default. Its approved write
+mode delegates to the AWS control plane and never constructs a private AOSS
+client on the laptop. It rejects source, endpoint, index, table, and function
+overrides in delegation mode. The command is:
+
+```bash
+uv run python scripts/prime_serverless_cache.py \
+  --write --invoke-lambda --stage dev --limit 100 \
+  --preflight-attestation AOSS_PREFLIGHT:dev \
+  --approve PRIME_CACHE:dev
+```
+
+The command invokes only
+`strands-rag-dev-aoss-cache-prime` in `us-east-1`. The function validates the
+fixed private endpoint and cache mapping before writing, bounds and deduplicates
+source rows, checks logical cache keys before embedding, never deletes or
+recreates an index, omits explicit document IDs, and returns counts/status and
+sanitized error types only. It does not return or log questions, answers,
+sources, vectors, tokens, cookies, credentials, or raw exception text. Do not
+run the command, invoke a production Lambda, prime a cache, reindex documents,
+or apply/destroy Terraform as part of read-only validation.
 
 ### 6f. Indexing recovery preflight and approval gate
+
 
 Classic OpenSearch Serverless `VECTORSEARCH` collections reject caller-supplied
  document IDs. Cloud KB writes therefore use generated IDs plus a stable logical
@@ -512,15 +553,59 @@ uv run python scripts/redrive_indexing.py \\
 
 Write mode rejects `--table-name` and `--function-name` overrides. Those
 overrides are available only for read-only dry runs, so the stage-bound approval
-cannot scan one stage and invoke another stage's indexing Lambda. Legacy
-analytics rows without current status and chunk-count fields are excluded from
-approved selection and require manual reconciliation.
+cannot scan one stage and invoke another stage's indexing Lambda.
 
 The command asynchronously sends the selected original S3 records to the
 stage's indexing Lambda. It does not delete or replace existing documents; the
 chunk manifest and logical-key lookup prevent duplicate writes after an
 ambiguous AOSS response. Do not run this command until the stage, backup,
 preflight results, and selection have been approved.
+
+### 6f.1 Legacy analytics reconciliation
+
+Legacy rows are analytics records missing one or more of the current `status`,
+`chunk_count`, and `chunk_total` fields. Reconciliation is a separate,
+bounded, stage-bound path. It is dry-run by default, accepts only `dev`,
+`staging`, or `prod`, and is restricted to `us-east-1`. The URI path must
+exactly match the analytics `doc_key`, so the selected row and event identity
+remain bound for the handler's idempotency lookup. It skips rows with missing
+identity fields or empty, malformed, or otherwise unresolved `s3_uri`
+references. It never guesses an object from `doc_key`, reads S3 content, or
+prints document contents, keys, URIs, or etags.
+
+Run this exact dry run from an authorized VPC-connected operator environment:
+
+```bash
+uv run python scripts/redrive_indexing.py --reconcile-legacy --stage dev --region us-east-1 --limit 20
+```
+
+Before any write, complete these documented-only preflight steps:
+
+1. Export a point-in-time backup of the stage analytics table and record the
+   export ARN or other backup reference with the change record.
+2. Run the read-only AOSS `rag-kb/_mapping` and `rag-kb/_count` checks above
+   without requesting document `_source`; record the results.
+3. Review the aggregate dry-run selection and confirm the authorized VPC
+   operator, stage, region, and target Lambda with the change approver.
+4. Only after the backup reference and preflight evidence are recorded, pass
+   `--analytics-backup-attested` as the operator's explicit backup attestation.
+
+The exact approval-gated write command is:
+
+```bash
+uv run python scripts/redrive_indexing.py --reconcile-legacy --stage dev --region us-east-1 --limit 20 --analytics-backup-attested --write --approve RECONCILE_LEGACY_INDEXING:dev
+```
+
+Use equivalent substitutions only for `staging` or `prod`. Write mode derives
+both the analytics table and indexing Lambda from the stage and rejects table,
+function, and non-`us-east-1` region overrides. It requires the exact
+`RECONCILE_LEGACY_INDEXING:<stage>` approval. It sends the original S3-shaped
+record with an explicit reconciliation marker to the stage indexing Lambda. The
+handler accepts legacy rows only for that marker, while its chunk manifest lease,
+generated IDs, and logical `chunk_key` lookup provide duplicate prevention. It
+never deletes analytics rows, manifest entries, or OpenSearch documents. These
+commands are not a claim of production success; do not run any AWS command or
+write command until separately approved.
 
 The REST API Gateway integration has a 29-second maximum synchronous wait. The
 chat Lambda's timeout is not a way to extend that limit. Session persistence is
@@ -534,7 +619,7 @@ text, answers, retrieved text, tokens, or secrets. If measured RAG latency canno
 stay below 29 seconds, an asynchronous 202/polling contract is a separate design
 decision and must not be introduced silently.
 
-### 6f.1 Cloud timing gate and validation evidence
+### 6f.2 Cloud timing gate and validation evidence
 
 The timing repair is validated locally first; these commands do not invoke AWS
 or claim production success:

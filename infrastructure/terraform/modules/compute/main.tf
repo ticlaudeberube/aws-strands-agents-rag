@@ -41,12 +41,13 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 locals {
-  chat_function_name       = "${var.name_prefix}-chat"
-  indexing_function_name   = "${var.name_prefix}-indexing"
-  diagnostic_function_name = "${var.name_prefix}-aoss-diagnostic"
-  repair_function_name     = "${var.name_prefix}-aoss-index-repair"
-  role_name                = "${var.name_prefix}-lambda-exec"
-  policy_name              = "${var.name_prefix}-lambda-least-privilege"
+  chat_function_name        = "${var.name_prefix}-chat"
+  indexing_function_name    = "${var.name_prefix}-indexing"
+  diagnostic_function_name  = "${var.name_prefix}-aoss-diagnostic"
+  repair_function_name      = "${var.name_prefix}-aoss-index-repair"
+  cache_prime_function_name = "${var.name_prefix}-aoss-cache-prime"
+  role_name                 = "${var.name_prefix}-lambda-exec"
+  policy_name               = "${var.name_prefix}-lambda-least-privilege"
 
   # Secrets Manager secret names referenced by the Lambda role (Req 10.1, 11.5).
   tavily_secret_name = "${var.name_prefix}/tavily-api-key"

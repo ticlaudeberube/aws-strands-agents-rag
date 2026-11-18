@@ -138,6 +138,30 @@ resource "aws_iam_role" "aoss_index_repair" {
   tags               = merge(local.common_tags, { Name = "${local.name_prefix}-aoss-index-repair-role" })
 }
 
+# The cache-prime role is separate from both diagnostic and repair roles. It is
+# created before the root AOSS data policy to avoid an invalid-principal race.
+data "aws_iam_policy_document" "aoss_cache_prime_assume_role" {
+  count = var.enable_aoss_cache_prime ? 1 : 0
+
+  statement {
+    sid     = "LambdaAssumeRole"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "aoss_cache_prime" {
+  count              = var.enable_aoss_cache_prime ? 1 : 0
+  name               = "${local.name_prefix}-aoss-cache-prime-role"
+  assume_role_policy = data.aws_iam_policy_document.aoss_cache_prime_assume_role[0].json
+  tags               = merge(local.common_tags, { Name = "${local.name_prefix}-aoss-cache-prime-role" })
+}
+
 # ---------------------------------------------------------------------------
 # Compute (task 15.1) — Lambda chat + indexing functions and the least-privilege
 # IAM role/policies, VPC-attached to networking private subnets, wired to the
@@ -155,6 +179,7 @@ module "compute" {
     aws_s3_bucket_public_access_block.lambda_artifacts,
     aws_s3_bucket_ownership_controls.lambda_artifacts,
     aws_opensearchserverless_access_policy.aoss_index_repair,
+    aws_opensearchserverless_access_policy.aoss_cache_prime,
   ]
 
   # Lambda packaging (CI artifact)
@@ -167,8 +192,11 @@ module "compute" {
   enable_otel                 = var.enable_otel
   enable_aoss_diagnostics     = var.enable_aoss_diagnostics
   enable_aoss_index_repair    = var.enable_aoss_index_repair
+  enable_aoss_cache_prime     = var.enable_aoss_cache_prime
   aoss_index_repair_role_name = var.enable_aoss_index_repair ? aws_iam_role.aoss_index_repair[0].name : null
   aoss_index_repair_role_arn  = var.enable_aoss_index_repair ? aws_iam_role.aoss_index_repair[0].arn : null
+  aoss_cache_prime_role_name  = var.enable_aoss_cache_prime ? aws_iam_role.aoss_cache_prime[0].name : null
+  aoss_cache_prime_role_arn   = var.enable_aoss_cache_prime ? aws_iam_role.aoss_cache_prime[0].arn : null
   stage                       = var.stage
 
   # Networking (Req 11.4)
@@ -280,6 +308,55 @@ resource "terraform_data" "aoss_index_repair_stage_guard" {
   }
 }
 
+# The cache-prime policy grants only cache-index document operations. The
+# collection API permission is separate in the Lambda role policy.
+resource "aws_opensearchserverless_access_policy" "aoss_cache_prime" {
+  count       = var.enable_aoss_cache_prime ? 1 : 0
+  name        = substr("${local.name_prefix}-aoss-cache-prime", 0, 32)
+  type        = "data"
+  description = "Scoped cache-index access for the dev-only cache-prime Lambda."
+
+  policy = jsonencode([
+    {
+      Rules = [
+        {
+          ResourceType = "index"
+          Resource     = ["index/${module.data.opensearch_collection_name}/rag-cache"]
+          Permission = [
+            "aoss:DescribeIndex",
+            "aoss:ReadDocument",
+            "aoss:WriteDocument",
+            "aoss:CreateIndex",
+          ]
+        }
+      ]
+      Principal = [aws_iam_role.aoss_cache_prime[0].arn]
+    }
+  ])
+}
+
+# Cache priming is deliberately restricted to the dev region and the fixed
+# Titan v1 embedding space. These checks fail plans before any apply.
+resource "terraform_data" "aoss_cache_prime_guards" {
+  count = var.enable_aoss_cache_prime ? 1 : 0
+  input = "${var.stage}:${var.aws_region}:${var.bedrock_embedding_model_id}"
+
+  lifecycle {
+    precondition {
+      condition     = var.stage == "dev"
+      error_message = "enable_aoss_cache_prime=true is permitted only for the dev stage."
+    }
+    precondition {
+      condition     = var.aws_region == "us-east-1"
+      error_message = "enable_aoss_cache_prime=true is permitted only in us-east-1."
+    }
+    precondition {
+      condition     = var.bedrock_embedding_model_id == "amazon.titan-embed-text-v1"
+      error_message = "enable_aoss_cache_prime requires amazon.titan-embed-text-v1."
+    }
+  }
+}
+
 # ---------------------------------------------------------------------------
 # API (task 16.1) — API Gateway REST API (POST /chat Lambda proxy,
 # GET /health MOCK), Cognito user-pool authorizer, explicit CORS preflight,
@@ -334,6 +411,7 @@ module "observability" {
   indexing_function_name          = module.compute.indexing_function_name
   aoss_diagnostic_function_name   = module.compute.aoss_diagnostic_function_name
   aoss_index_repair_function_name = module.compute.aoss_index_repair_function_name
+  aoss_cache_prime_function_name  = module.compute.aoss_cache_prime_function_name
 
   tags = local.common_tags
 }

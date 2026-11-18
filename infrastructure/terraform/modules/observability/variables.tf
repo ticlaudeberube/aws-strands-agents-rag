@@ -39,6 +39,12 @@ variable "aoss_index_repair_function_name" {
   default     = null
 }
 
+variable "aoss_cache_prime_function_name" {
+  description = "Optional approval-gated dev-only AOSS cache-prime Lambda name."
+  type        = string
+  default     = null
+}
+
 variable "log_retention_in_days" {
   description = "Retention period (days) for both Lambda CloudWatch log groups."
   type        = number

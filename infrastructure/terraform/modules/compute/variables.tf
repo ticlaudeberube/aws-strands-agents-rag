@@ -237,6 +237,24 @@ variable "enable_aoss_index_repair" {
   default     = false
 }
 
+variable "enable_aoss_cache_prime" {
+  description = "Create the approval-gated VPC-only dev AOSS cache-prime Lambda."
+  type        = bool
+  default     = false
+}
+
+variable "aoss_cache_prime_role_name" {
+  description = "Pre-created dedicated IAM role name for the AOSS cache-prime Lambda."
+  type        = string
+  default     = null
+}
+
+variable "aoss_cache_prime_role_arn" {
+  description = "Pre-created dedicated IAM role ARN for the AOSS cache-prime Lambda."
+  type        = string
+  default     = null
+}
+
 variable "aoss_index_repair_role_name" {
   description = "Pre-created dedicated IAM role name for the AOSS index repair Lambda."
   type        = string

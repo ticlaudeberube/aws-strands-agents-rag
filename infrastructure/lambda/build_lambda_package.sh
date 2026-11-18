@@ -5,7 +5,7 @@
 #   - the serverless-runtime dependencies from requirements-lambda.txt, built
 #     for linux/arm64 (manylinux2014_aarch64) so native wheels match the
 #     python3.12 arm64 Lambda runtime regardless of the build host, and
-#   - the project's src/ tree.
+#   - the project's src/ tree, and the approved cache-prime Q&A source.
 #
 # It also writes dist/lambda.zip.sha256 (base64 SHA-256) for Terraform's
 # source_code_hash. Pass the two to Terraform on apply, e.g.:
@@ -38,10 +38,26 @@ python3 -m pip install \
   -r "$HERE/requirements-lambda.txt"
 
 echo "==> Copying application source (src/)"
-cp -r "$REPO_ROOT/src" "$BUILD_DIR/src"
+cp -R "$REPO_ROOT/src" "$BUILD_DIR/src"
+
+# Copy only the approved, schema-validated cache-prime source. The handler
+# accepts a selector and never accepts an arbitrary runtime file path.
+mkdir -p "$BUILD_DIR/data"
+cp "$REPO_ROOT/data/responses_with_sources.json" "$BUILD_DIR/data/responses_with_sources.json"
+
+# Remove only files that cannot run in Lambda and would make the archive
+# host-dependent. Keep the complete source tree and all runtime dependencies.
+find "$BUILD_DIR" \( -type d -name '__pycache__' -o -type f -name '*.pyc' -o -type f -name '.DS_Store' \) -prune -exec rm -rf {} +
+
+# Normalize timestamps so identical dependency/source inputs produce identical
+# ZIP metadata on different build hosts.
+find "$BUILD_DIR" -type f -exec touch -h -t 200001010000 {} +
 
 echo "==> Zipping deployment package"
-( cd "$BUILD_DIR" && zip -qr "$ZIP_PATH" . -x '*.pyc' -x '*/__pycache__/*' )
+(
+  cd "$BUILD_DIR"
+  find . -type f -print | LC_ALL=C sort | zip -X -q "$ZIP_PATH" -@
+)
 
 echo "==> Computing base64 SHA-256 (for Terraform source_code_hash)"
 # openssl is available on macOS and the CI runner; produces the same base64

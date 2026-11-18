@@ -59,19 +59,50 @@ is retried once. An analytics write error is logged and ignored, so indexing
 still counts as complete.
 
 ### 2.1a Serverless, direct script (`scripts/ingest_serverless_opensearch.py`)
-Runs the same embedding path as the Lambda from a workstation, with no S3 and no
-Lambda. It chunks each file, calls `BedrockClient.embed_text` (Titan plus the
-projection), and writes each chunk to `settings.opensearch_kb_index` through the
-SigV4-signed `OpenSearchClient`. Each chunk's metadata carries
-`embedding_pipeline: titan-1536-projected-768`.
 
-The script refuses to run unless `OPENSEARCH_ENDPOINT` is an `https://` host
-ending in `.aoss.amazonaws.com`. It has no path to the local container. An
-embedding or write error stops the run and names the chunk. It does not skip, so
-the knowledge base has no silent gaps. The caller needs `bedrock:InvokeModel` and
-an OpenSearch Serverless data access policy for its IAM principal.
+The direct script imports local `.md`/`.txt` files into the cloud knowledge base
+without S3. Its path is:
 
-### 2.2 Local, Ollama path (`scripts/ingest_local_opensearch.py`)
+```text
+local files -> chunk_text -> Bedrock Titan (1536 dimensions)
+            -> built-in 1536-to-768 projection -> OpenSearch Serverless (rag-kb)
+```
+
+It runs from a workstation, calls `BedrockClient.embed_text` for each chunk, and
+writes through the SigV4-signed `OpenSearchClient`. Each chunk's metadata carries
+`embedding_pipeline: titan-1536-projected-768`. The script also supports a small
+built-in demo corpus when `--docs` is omitted.
+
+Prerequisites:
+
+- AWS credentials for an IAM principal that can call Bedrock and OpenSearch
+  Serverless.
+- Bedrock access to the configured Titan embedding model, including
+  `bedrock:InvokeModel` permission.
+- `OPENSEARCH_ENDPOINT` set to the OpenSearch Serverless collection's HTTPS
+  endpoint, ending in `.aoss.amazonaws.com`.
+- An OpenSearch Serverless data-access policy granting that IAM principal access
+  to the collection and `rag-kb` index.
+
+The endpoint guard rejects plain HTTP, local OpenSearch endpoints, and any host
+that is not an OpenSearch Serverless collection. An embedding or write error
+stops the run and names the chunk, so the script does not silently leave gaps.
+This is a direct import path, not the S3 event path: it bypasses the S3
+`ObjectCreated` event, the indexing Lambda, the DynamoDB indexing analytics and
+deduplication record, and automatic re-indexing when a source object changes.
+
+Classic OpenSearch Serverless `VECTORSEARCH` collections reject caller-supplied
+explicit document IDs. The cloud indexing path therefore lets AOSS generate the
+physical ID and stores a stable logical `chunk_key` in metadata, with the
+DynamoDB chunk manifest used to make retries idempotent. Local OpenSearch keeps
+its explicit-ID upsert behavior. Zero or partial chunk results remain retryable;
+recovery is approval-gated and must begin with an analytics export plus
+read-only VPC-connected mapping/count checks. Use the bounded dry-run and
+stage-bound `--write --approve REDRIVE_INDEXING:<stage>` procedure in
+[DEPLOYMENT.md](DEPLOYMENT.md#6f-indexing-recovery-preflight-and-approval-gate),
+and do not treat a cache-question response or an unverified count as proof that
+production indexing succeeded.
+
 
 Reads files, chunks them, embeds each chunk with Ollama, and writes each chunk
 straight to the local OpenSearch index. No S3, no AWS credentials. An embedding
@@ -97,24 +128,81 @@ auth and cannot reach OpenSearch Serverless. The loader connects only to
 3. `OpenSearchClient.knn_search` returns the top-k chunks. `ef_search` is at
    least `k`.
 4. The chunks become the LLM context. Answers cite the returned sources.
-5. Answers are cached in `rag-cache`. Cache keys use the raw question.
+5. Answers are cached in `rag-cache`. Runtime and approved cloud-priming writes
+   store a deterministic logical key derived from the normalized question. The
+   physical document ID is omitted for Classic AOSS VECTORSEARCH, and an exact
+   question fallback lets the writer recognize older records that predate the
+   logical-key field.
+
+### 2.5 Cloud cache priming
+
+The cloud cache must use the same embedding space as serverless queries and
+indexed documents: Bedrock Titan (`amazon.titan-embed-text-v1`, 1536 raw
+dimensions) followed by the deterministic 1536-to-768 projection in
+`BedrockClient.embed_text`. The opt-in dev-only cache-prime Lambda reads the
+packaged `data/responses_with_sources.json` source and writes through the
+private AOSS path. The local `scripts/prime_serverless_cache.py` command is a
+no-network validator by default; its approved `--invoke-lambda` mode delegates
+through `aws lambda invoke` instead of constructing a private AOSS client on a
+laptop.
+
+The handler accepts only the `responses_with_sources` selector, 1-100 rows,
+the `dev` stage, the exact `PRIME_CACHE:dev` approval, and the documented
+preflight attestation. It bounds and deduplicates rows, checks the deterministic
+logical cache key before embedding, never deletes or recreates an index, and
+omits explicit AOSS document IDs. Dry-run and inspect actions are non-mutating.
+
+The utility and Lambda require the exact production model ID
+`amazon.titan-embed-text-v1`, raw dimension 1536, and target dimension 768.
+They reject alternate model IDs even when they claim the same width, because
+the embedding space must match the deployed query and indexing path.
+
+This utility is distinct from `document_loaders/sync_responses_cache.py`, which
+uses Ollama/nomic vectors and plain HTTP for local OpenSearch. Local vectors are
+not compatible with the cloud cache even though both indexes are 768-dimensional.
+Do not change that local loader to support private AOSS; use the packaged Titan
+path for cloud priming. See the dry-run and `PRIME_CACHE:dev` approval command
+in [DEPLOYMENT.md](DEPLOYMENT.md#6e-cloud-cache-priming-preflight-and-approval-gate).
+
 
 ## 3. Why the production S3 path exists
 
-S3 is the trigger and the durable record of each source document. The indexing
-Lambda is the only component that reads S3 for documents. The `ObjectCreated`
-notification (`infrastructure/terraform/modules/compute/main.tf`) starts it, and
-the `(doc_key, etag)` analytics record makes re-delivery idempotent. Bulk loads
-bypass S3 and the Lambda, but they lose this trigger and audit trail.
+The normal production path remains available when source durability and automatic
+indexing matter. Terraform creates a private shared S3 bucket for the React
+frontend and, when used, source documents. Uploading a document under
+`documents/` preserves the source object and triggers the indexing Lambda through
+S3 `ObjectCreated`; the Lambda chunks it, embeds it with Titan plus the same
+projection, writes OpenSearch Serverless, and records `(doc_key, etag)` in the
+DynamoDB indexing analytics table. A changed source object can therefore trigger
+another indexing run, while the analytics record makes duplicate deliveries
+idempotent.
+
+The S3 bucket may still be created by Terraform for the frontend and the standard
+S3 ingestion workflow even when the direct script is used. The direct script is
+an alternative ingestion route, not a replacement for that infrastructure. It
+bypasses S3 source storage, the `ObjectCreated` event, the indexing Lambda,
+DynamoDB indexing analytics, and automatic re-indexing. If the source documents
+must remain durably available and changes should be indexed automatically, use
+the S3 path:
+
+```text
+S3 documents/ upload -> ObjectCreated -> indexing Lambda
+                    -> Titan -> projection -> OpenSearch Serverless
+```
 
 ## 4. Import local embeddings into production
 
-Importing vectors computed on a laptop into the serverless collection works only
-if the laptop computes them in the same space the production query uses. Local
-nomic vectors (768-dim) do not match serverless Titan-plus-projection vectors
-(768-dim), even though both are 768 wide. Loading nomic vectors into the
-serverless index would make retrieval return unrelated chunks, and scope-gate
-scores would not be comparable to the calibrated 0.35 threshold.
+Do not upload local Ollama/nomic vectors to the OpenSearch Serverless cloud
+index. Vectors from different embedding models are not comparable, even when
+they have the same width. Local nomic vectors (768 dimensions) do not match
+serverless Titan-plus-projection vectors (768 dimensions), so loading them into
+the serverless index would make retrieval return unrelated chunks and make the
+calibrated 0.35 scope-gate threshold unreliable.
+
+A laptop can still prepare a cloud import by running
+`scripts/ingest_serverless_opensearch.py`, which computes Titan embeddings and
+the production projection locally before writing signed requests to the cloud
+collection. It does not accept or upload Ollama/nomic vectors.
 
 Options:
 

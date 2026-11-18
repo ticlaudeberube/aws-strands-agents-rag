@@ -35,6 +35,11 @@ output "aoss_index_repair_log_group_name" {
   value       = var.aoss_index_repair_function_name == null ? null : aws_cloudwatch_log_group.aoss_index_repair[0].name
 }
 
+output "aoss_cache_prime_log_group_name" {
+  description = "Name of the optional AOSS cache-prime Lambda log group, or null when disabled."
+  value       = var.aoss_cache_prime_function_name == null ? null : aws_cloudwatch_log_group.aoss_cache_prime[0].name
+}
+
 output "log_group_names" {
   description = "Both Lambda log group names (chat + indexing)."
   value = [

@@ -124,6 +124,12 @@ variable "enable_aoss_index_repair" {
   default     = false
 }
 
+variable "enable_aoss_cache_prime" {
+  description = "Create the approval-gated VPC-only dev cache-prime Lambda. Disabled by default."
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Additional tags applied to all resources."
   type        = map(string)

@@ -110,6 +110,7 @@ The live routes in `api_server.py` (local mode):
 | `GET /v1/cache/responses` | Retrieve cached Q&A pairs (`limit` query param). |
 | `GET /v1/cache/responses/{cache_id}` | Fetch a specific cached response by ID. |
 | `GET /v1/cache/questions` | Deduplicated lightweight cached-question list. |
+| `GET /cache/questions` | Cognito-protected serverless cached-question metadata list; returns no answers or sources. |
 | `GET /api/mcp/server/info` | MCP server metadata, tool count, skills. |
 | `GET /api/mcp/tools` | List all tools in MCP format. |
 | `GET /api/mcp/skills` | List skill categories (progressive tool disclosure). |
@@ -122,24 +123,21 @@ inspection and direct invocation.
 
 ## Local vs serverless behavior
 
-The chat request and streaming response format are shared, but the available
-cache APIs differ by mode. In local mode, the React client fetches the answered
-question list from `/v1/cache/questions` and refreshes it after a response when
-caching is enabled. The list is hidden while empty.
+The chat request and streaming response format are shared, but cache APIs differ by mode. In local mode, the React client fetches the answered-question list from `/v1/cache/questions` and refreshes it after a response when caching is enabled. Selecting a local item may fetch its full cached answer from `/v1/cache/responses/{cache_id}`.
 
-Serverless mode does not expose that local question-list endpoint. Its semantic
-response cache and session persistence are backend features, not a browsable
-answered-question history in the client. The client therefore does not request
-the local list endpoint in serverless mode. Providing a cloud history would
-require a separately designed, authenticated API rather than assuming the local
-cache-list contract exists there.
+Serverless mode exposes `GET /cache/questions` through the existing chat Lambda. API Gateway requires the Cognito authorizer before invoking the Lambda, and the route reads the production graph's `backends.vector_store` backend. It returns only bounded, deduplicated question metadata (`id` and `question`). When the cache index returns no records, it returns HTTP 200 with `{"questions": []}`. Backend failures return a sanitized HTTP 500. The browser never connects to OpenSearch directly. Selecting a cloud item submits its question through the authenticated `POST /chat` route, which performs the normal cache lookup and returns the answer through the existing chat response.
 
-The serverless handler (`agentcore_handler.py`) returns a different envelope
-from the local OpenAI-compatible payload above. Alongside the answer and
-`sources`, each response includes anti-hallucination quality fields —
-`confidence_score`, `grounding_score`, and `web_search_unavailable` — plus
-`tier_used` (`cache` / `kb` / `websearch`), `session_id`, and `latency_ms`. See
-[docs/ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md) for how `grounding_score`
-and `confidence_score` are computed and surfaced.
+The serverless cache-prime Lambda is an operator-only deployment detail outside
+this API surface. It is disabled by default, VPC-attached, dev-only, and has no
+API Gateway route or public Lambda invoke permission. Approved writes use the
+stage-bound AWS control-plane command documented in
+[DEPLOYMENT.md](DEPLOYMENT.md#6e-cloud-cache-priming-preflight-and-approval-gate);
+the browser and authenticated chat API never submit cache-prime payloads.
+
+The serverless handler (`agentcore_handler.py`) returns a different envelope from the local OpenAI-compatible payload above. Alongside the answer and `sources`, each response includes anti-hallucination quality fields — `confidence_score`, `grounding_score`, and `web_search_unavailable` — plus `tier_used` (`cache` / `kb` / `websearch`), `session_id`, and `latency_ms`. See [docs/ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md) for how `grounding_score` and `confidence_score` are computed and surfaced.
+
+Cloud chat remains a synchronous `POST /chat` contract. API Gateway REST integrations wait at most 29,000 ms; the Lambda timeout does not extend that limit. Session persistence uses bounded DynamoDB connect/read timeouts and total attempts, and the handler skips a write when the Lambda context is within its remaining-time reserve. A failed or skipped write is fail-open: the computed response still returns, while logs and EMF metrics record only numeric stage timing and sanitized stage-error data. Direct CloudWatch metric API publishing is disabled on this request path so metric emission cannot add another synchronous dependency; EMF remains the metric backstop. CloudWatch structured logs and metrics record numeric validation, DynamoDB history/persistence, graph/RAG, Bedrock/Guardrail, Redis, and OpenSearch durations plus sanitized stage errors. They never include question text, answers, retrieved documents, tokens, cookies, credentials, or authorization values. A 202/status-polling queue is an explicit future decision only if normal post-repair p95/p99 measurements are not safely below 29 seconds. It is not part of the current browser contract.
+
+A cloud 4xx indicates request or Cognito/API authorization handling. A sanitized 5xx indicates a backend or dependency failure; inspect the request ID in CloudWatch and X-Ray rather than exposing backend exception text in the browser. The authenticated `GET /cache/questions` route exposes only bounded question metadata, so an empty list or temporary error does not prove that the `rag-cache` index is empty.
 
 See [docs/HOW_TO.md](HOW_TO.md) and [docs/ARCHITECTURE.md](ARCHITECTURE.md) for setup context.

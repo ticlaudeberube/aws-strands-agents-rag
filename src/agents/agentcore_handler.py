@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 import traceback
 import uuid
@@ -78,9 +79,13 @@ ERR_INTERNAL = "INTERNAL_ERROR"
 # ---------------------------------------------------------------------------
 def _response(status_code: int, body: dict) -> dict:
     """Build an API Gateway proxy response with a JSON-serialised body."""
+    headers = {"Content-Type": "application/json"}
+    cors_allow_origin = os.environ.get("CORS_ALLOW_ORIGIN")
+    if cors_allow_origin:
+        headers["Access-Control-Allow-Origin"] = cors_allow_origin
     return {
         "statusCode": status_code,
-        "headers": {"Content-Type": "application/json"},
+        "headers": headers,
         "body": json.dumps(body),
     }
 

@@ -6,6 +6,7 @@ import CachedResponsesList from './components/CachedResponsesList';
 import { API_BASE_URL, isAuthEnabled, isServerlessMode } from './config/api';
 import { authFetch } from './auth/authFetch';
 import { ensureSignedIn, redirectToSignIn, signOut as cognitoSignOut } from './auth/cognito';
+import { startAuthSession } from './auth/authStartup';
 import { serverlessChat } from './config/serverlessChat';
 
 // Stable per-browser-session id so serverless multi-turn history (DynamoDB)
@@ -90,8 +91,20 @@ function App() {
       // hitting the API. No-op in local mode where auth is disabled.
       if (isAuthEnabled()) {
         try {
-          const token = await ensureSignedIn();
-          if (!cancelled) setAuthStatus(token ? 'signedIn' : 'signedOut');
+          const startup = await startAuthSession({
+            authEnabled: true,
+            ensureSignedIn,
+            redirectToSignIn,
+          });
+          if (!cancelled && startup.status === 'signedIn') {
+            setAuthStatus('signedIn');
+          } else if (!cancelled && startup.status === 'callbackError') {
+            setAuthStatus('error');
+            setAuthError(startup.error);
+          } else if (!cancelled && startup.status === 'redirecting') {
+            setAuthStatus('signingIn');
+            await startup.redirectPromise;
+          }
         } catch (error) {
           console.error('[auth] Unable to initialize Cognito auth:', error);
           if (!cancelled) {
@@ -682,18 +695,6 @@ function App() {
     setCacheDrawerOpen(!cacheDrawerOpen);
   };
 
-  const handleSignIn = async () => {
-    setAuthError('');
-    setAuthStatus('signingIn');
-    try {
-      await redirectToSignIn();
-    } catch (error) {
-      console.error('[auth] Cognito sign-in failed:', error);
-      setAuthStatus('error');
-      setAuthError(error.message || 'Unable to start Cognito sign-in.');
-    }
-  };
-
   const handleSignOut = async () => {
     setAuthError('');
     setAuthStatus('signingOut');
@@ -725,17 +726,13 @@ function App() {
                   {apiStatus === 'checking' && 'Checking...'}
                   {apiStatus === 'error' && 'API Offline'}
                 </div>
-                {isAuthEnabled() && (
+                {isAuthEnabled() && authStatus === 'signedIn' && (
                   <button
                     className="auth-button"
-                    onClick={authStatus === 'signedIn' ? handleSignOut : handleSignIn}
-                    disabled={['checking', 'signingIn', 'signingOut'].includes(authStatus)}
+                    onClick={handleSignOut}
+                    disabled={authStatus === 'signingOut'}
                   >
-                    {authStatus === 'signedIn' && 'Sign out'}
-                    {authStatus === 'checking' && 'Checking sign-in...'}
-                    {authStatus === 'signingIn' && 'Redirecting...'}
-                    {authStatus === 'signingOut' && 'Signing out...'}
-                    {['signedOut', 'error'].includes(authStatus) && 'Sign in'}
+                    Logout
                   </button>
                 )}
                 <button
@@ -760,11 +757,9 @@ function App() {
                 {authStatus === 'checking' && 'Checking your Cognito session...'}
                 {authStatus === 'signingIn' && 'Redirecting to secure sign-in...'}
                 {authStatus === 'signingOut' && 'Signing out...'}
-                {['signedOut', 'error'].includes(authStatus) && (
-                  <>
-                    <span>Sign in with Cognito to use chat.</span>
-                    {authError && <span className="auth-error">{authError}</span>}
-                  </>
+                {authStatus === 'signedOut' && 'Redirecting to secure sign-in...'}
+                {authStatus === 'error' && authError && (
+                  <span className="auth-error">{authError}</span>
                 )}
               </div>
             )}

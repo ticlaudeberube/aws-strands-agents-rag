@@ -1,13 +1,14 @@
 # Serverless Deployment Guide (AWS, Terraform)
 
-Status: **infrastructure code complete, validated, and planned for `dev`; NOT yet applied.**
+Status: **the `dev` stack has observed resources in `us-east-1`; staging and prod are not applied.**
 
-This guide is the pick-up point for deploying the AWS (cloud) mode of the
-Strands Agents RAG application. The initial failed deployment left partial
-resources in the remote `dev` state, so inspect the saved plan and state before
-any approval. The corrected configuration uses a REST API for the static
-health response and WAF stage association, and uploads the Lambda package to a
-separate S3 artifact bucket. Apply remains approval-gated.
+This guide is the pick-up point for deploying or changing the AWS (cloud) mode
+of the Strands Agents RAG application. The connected AWS account currently
+contains the deployed `dev` resources shown in [ARCHITECTURE.md](ARCHITECTURE.md);
+inspect the saved plan and state before any approval. The corrected
+configuration uses a REST API for the static health response and WAF stage
+association, and uploads the Lambda package to a separate S3 artifact bucket.
+Apply remains approval-gated.
 
 Read-only private AOSS diagnostics are opt-in for dev. Keep
 `enable_aoss_diagnostics` false unless a diagnostic deployment is approved. The

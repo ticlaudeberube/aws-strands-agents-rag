@@ -11,7 +11,7 @@ variable "stage" {
 variable "grounding_threshold" {
   description = "Minimum contextual grounding score before the guardrail intervenes."
   type        = number
-  default     = 0.7
+  default     = 0.25
 
   validation {
     condition     = var.grounding_threshold >= 0 && var.grounding_threshold <= 1
@@ -22,7 +22,7 @@ variable "grounding_threshold" {
 variable "relevance_threshold" {
   description = "Minimum query relevance score before the guardrail intervenes."
   type        = number
-  default     = 0.7
+  default     = 0.3
 
   validation {
     condition     = var.relevance_threshold >= 0 && var.relevance_threshold <= 1

@@ -10,7 +10,7 @@ configuration uses a REST API for the static health response and WAF stage
 association, and uploads the Lambda package to a separate S3 artifact bucket.
 Apply remains approval-gated.
 
-Read-only private AOSS diagnostics are opt-in for dev. Keep
+Read-only VPC-attached AOSS diagnostics are opt-in for dev. Keep
 `enable_aoss_diagnostics` false unless a diagnostic deployment is approved. The
 function is VPC-attached, has no API Gateway route, and reports sanitized index
 metadata only. It does not bootstrap or mutate indexes. Index bootstrap happens
@@ -55,12 +55,14 @@ DynamoDB tables, or any other stateful resource. The invocation output uses
 `indexes.kb` and `indexes.cache`: `exists_http_status` should be 200 or 404,
 `mapping.vector_dimension` should match the configured embedding dimension,
 `document_count` is numeric metadata, and `network.dns_reachable`/
-`network.tcp_reachable` report the private endpoint path. `http_status` and
+`network.tcp_reachable` report reachability from the diagnostic Lambda's VPC.
+`http_status` and
 `error_type` are sanitized failure metadata only. The output never includes
 `_source`, questions, answers, vectors, tokens, cookies, credentials, or
 secrets. Run this VPC-only index preflight before any approved cache primer or
-redrive. The local Ollama cache-sync script cannot access private AOSS and
-remains incompatible. Keep the cache-primer and redrive approval gates intact.
+redrive. The local Ollama cache-sync script uses a local OpenSearch path and
+cannot use this cloud AOSS endpoint. Keep the cache-primer and redrive approval
+gates intact.
 
 ### 6d. AOSS index repair plan and approval gate
 
@@ -140,10 +142,11 @@ This operation has a deliberately destructive scope. It rereads mapping and
 count immediately before deleting only an empty invalid `rag-kb`, then delegates
 index creation to the existing idempotent client. It does not reindex documents,
 prime the cloud cache, or change local data. The local
-`document_loaders/sync_responses_cache.py` path remains incompatible with
-private AOSS. The cloud `scripts/prime_serverless_cache.py` utility is a separate
-operation with its own dry-run and `PRIME_CACHE:dev` approval gate. Do not use
-either cache workflow as a substitute for this repair preflight.
+`document_loaders/sync_responses_cache.py` path uses the local OpenSearch backend
+and is not a cloud AOSS path. The cloud `scripts/prime_serverless_cache.py`
+utility is a separate operation with its own dry-run and `PRIME_CACHE:dev`
+approval gate. Do not use either cache workflow as a substitute for this repair
+preflight.
 
 ---
 
@@ -292,10 +295,12 @@ that `/opt` layer path by itself.
 The dev environment explicitly sets `enable_otel = false` because its deployed
 functions have no compatible ADOT layer. This removes the invalid wrapper from
 the chat function while retaining X-Ray Active tracing; the indexing function
-also has no wrapper. Staging and production retain the existing default of
-`true`, so attach and verify the compatible ADOT layer before enabling either
-stage. Do not invent a layer ARN or enable the wrapper based only on the ZIP
-dependencies.
+also has no wrapper. The compute module has no layer ARN variable or `layers`
+attachment, so staging and production, whose existing default is `true`, have
+no supported layer deployment path in this Terraform stack. Treat those stages
+as blocked until the module adds that wiring or an explicitly documented
+external attachment process is approved. Do not invent a layer ARN, apply those
+stages with the wrapper enabled, or rely on the ZIP dependencies alone.
 
 ---
 
@@ -343,32 +348,32 @@ terraform apply tfplan
 
 Apply is never automatic. Do not apply a plan that has changed after review.
 
-### OpenSearch Serverless private endpoint recovery
+### OpenSearch Serverless network policy and endpoint status
 
 For the classic collection hostname ending in `.us-east-1.aoss.amazonaws.com`,
-use the `aws_opensearchserverless_vpc_endpoint` managed endpoint resource. A
+the networking module creates an
+`aws_opensearchserverless_vpc_endpoint` resource for the collection endpoint. A
 generic `aws_vpc_endpoint` for `com.amazonaws.us-east-1.aoss` does not provide
-the collection-endpoint private DNS path. Keep the collection network policy
-private and pass the managed endpoint ID through `SourceVPCEs`.
+the collection-endpoint private DNS path.
+
+The current Terraform data module does **not** use that managed endpoint in the
+collection network policy. It currently sets `AllowFromPublic = true` and also
+adds `SourceVPCEs` from the supplied `aoss_source_vpce_id` variable. The dev
+value is `vpce-00d09aa6e8bc055f8`; the managed endpoint is a separate resource
+and is not wired into this policy. Therefore the deployed configuration must be
+treated as temporarily public, not as a private AOSS path. The saved-plan
+expectations below must not claim that Terraform updates the policy to
+`vpce-0dbb8fdf42119daf1` or removes the supplied endpoint.
 
 If a deployed stage has indexing connection timeouts, initialize Terraform with
-that stage's remote-state key, create a fresh read-only plan, and confirm that it
-creates the managed AOSS endpoint, updates the network policy endpoint ID, and
-removes the obsolete generic endpoint. The plan must not replace the AOSS
-collection, Lambda functions, Redis, or DynamoDB tables. After explicit approval,
-apply only that reviewed plan, then wait for the managed endpoint to become
-`ACTIVE` before retrying indexing.
-
-The supplied cache-prime example included an `AllowFromPublic = true` network
-rule and named `vpce-00d09aa6e8bc055f8`. This repository intentionally keeps the
-`rag-vectors` collection private with `AllowFromPublic = false` and obtains the
-managed AOSS endpoint ID from Terraform state. The saved dev plan identifies the
-managed endpoint as `vpce-0dbb8fdf42119daf1`, so do not hardcode or replace it
-with the supplied endpoint ID without first confirming that the endpoint is the
-current resource for this stage. Public access must be an explicit security
-decision, not an implicit cache-prime change. Confirm the collection hostname
-resolves to private VPC addresses and inspect the indexing Lambda logs for
-connection successes before uploading more documents.
+that stage's remote-state key and create a fresh read-only plan. Review the
+actual network policy, collection, Lambda functions, Redis, and DynamoDB
+resources before any approval. Do not apply a plan expecting private access
+until the Terraform wiring is changed to pass the managed endpoint and set
+`AllowFromPublic = false`; that infrastructure change is outside this
+documentation update. Any temporary public access remains an explicit security
+risk and requires stage approval. Keep the cache-prime and indexing approval
+gates intact.
 
 Useful outputs after apply:
 - `api_endpoint` — API Gateway base URL (POST /chat, GET /health)
@@ -408,7 +413,7 @@ are created by the application at runtime via `OpenSearchClient.ensure_indexes()
 not by Terraform (OpenSearch Serverless doesn't support index mappings in TF).
 They are created on first use / first indexing run.
 
-### 6c. Private AOSS index preflight
+### 6c. AOSS index preflight
 
 Use the opt-in diagnostic Lambda from a VPC-connected path before priming the
 cache or re-driving indexing. Its only accepted event is `{"action":"inspect"}`;
@@ -424,9 +429,9 @@ not prove document content, answer correctness, or source correctness. A 403,
 not paste or log any raw OpenSearch response.
 
 The local `document_loaders/sync_responses_cache.py` Ollama cache-sync script
-uses a local plain-HTTP OpenSearch path and cannot reach private AOSS. It remains
-incompatible with this cloud preflight and must not be used for cloud cache
-priming.
+uses a local plain-HTTP OpenSearch path and cannot use this cloud AOSS endpoint.
+It remains incompatible with this cloud preflight and must not be used for cloud
+cache priming.
 
 Serverless clients load cached question metadata from the Cognito-protected
 `GET /cache/questions` route. The Lambda reads the vector store from the
@@ -502,7 +507,7 @@ and limit but omit approval fields:
 ```
 
 The local utility remains a no-network validator by default. Its approved write
-mode delegates to the AWS control plane and never constructs a private AOSS
+mode delegates to the AWS control plane and never constructs a cloud AOSS
 client on the laptop. It rejects source, endpoint, index, table, and function
 overrides in delegation mode. The command is:
 
@@ -514,11 +519,10 @@ uv run python scripts/prime_serverless_cache.py \
 ```
 
 The command invokes only
-`strands-rag-dev-aoss-cache-prime` in `us-east-1`. The function validates the
-fixed private endpoint and cache mapping before writing, bounds and deduplicates
-source rows, checks logical cache keys before embedding, never deletes or
-recreates an index, omits explicit document IDs, and returns counts/status and
-sanitized error types only. It does not return or log questions, answers,
+`strands-rag-dev-aoss-cache-prime` in `us-east-1`. The function validates the configured collection endpoint and cache mapping
+before writing, bounds and deduplicates source rows, checks logical cache keys
+before embedding, never deletes or recreates an index, omits explicit document
+IDs, and returns counts/status and sanitized error types only. It does not return or log questions, answers,
 sources, vectors, tokens, cookies, credentials, or raw exception text. Do not
 run the command, invoke a production Lambda, prime a cache, reindex documents,
 or apply/destroy Terraform as part of read-only validation.

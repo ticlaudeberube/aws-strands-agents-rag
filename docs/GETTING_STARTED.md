@@ -134,14 +134,16 @@ The settings file is the live source of truth for runtime selection:
 Key defaults in code: `llama3.2:1b` for Ollama generation, `nomic-embed-text:v1.5`
 for Ollama embeddings, `amazon.nova-lite-v1:0` for Bedrock generation, and
 `FOLLOWUP_USER_TURNS=3`. Local `.env` files may override them. The serverless
-DynamoDB session writer uses bounded botocore calls by default:
+DynamoDB client uses bounded botocore calls by default:
 `DYNAMODB_CONNECT_TIMEOUT_SECONDS=2`, `DYNAMODB_READ_TIMEOUT_SECONDS=3`, and
-`DYNAMODB_MAX_ATTEMPTS=2` (including the initial attempt). The Lambda handler
-skips persistence when less than `DYNAMODB_PERSISTENCE_MIN_REMAINING_MS=5000`
-milliseconds remain. A write failure or skipped write does not discard the
-already-computed answer. These settings affect serverless persistence only;
-local mode and serverless-local continue to use their existing behavior when no
-Lambda context is available.
+`DYNAMODB_MAX_ATTEMPTS=2` (including the initial attempt). These three settings
+apply to the shared session-history client in the Lambda handler and in
+serverless-local, including history reads and writes. The
+`DYNAMODB_PERSISTENCE_MIN_REMAINING_MS=5000` setting is different: the handler
+uses it only when a Lambda context reports remaining invocation time, so
+serverless-local does not skip persistence based on that reserve. Local mode
+does not use this serverless DynamoDB client. A write failure or skipped write
+does not discard the already-computed answer.
 
 The app does not rely on a legacy `use_agentcore` flag. The supported switch is `DEPLOYMENT_MODE`.
 

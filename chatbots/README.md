@@ -89,7 +89,7 @@ The chatbot uses settings from your `.env` file:
 
 - `OLLAMA_HOST` - Ollama server host
 - `OLLAMA_MODEL` - LLM model to use for generating answers
-- `OLLAMA_EMBED_MODEL` - Embedding model for vector search
+- `OLLAMA_EMBEDDING_MODEL` - Embedding model for vector search
 - `OLLAMA_COLLECTION_NAME` - Legacy KB collection label (metadata only)
 - `OPENSEARCH_LOCAL_HOST` / `OPENSEARCH_LOCAL_PORT` - Local OpenSearch connection
 - `OPENSEARCH_KB_INDEX` - Knowledge-base index name (default `rag-kb`)

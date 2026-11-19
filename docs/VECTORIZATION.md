@@ -11,7 +11,7 @@ queries must use the same space, or cosine similarity returns noise.
 
 | Aspect | Local mode (`DEPLOYMENT_MODE=local`) | Serverless mode (`DEPLOYMENT_MODE=serverless`) |
 |---|---|---|
-| Embedding model | Ollama `nomic-embed-text:v1.5` (`OLLAMA_EMBED_MODEL`) | Bedrock `amazon.titan-embed-text-v1` (`BEDROCK_EMBEDDING_MODEL_ID`) |
+| Embedding model | Ollama `nomic-embed-text:v1.5` (`OLLAMA_EMBEDDING_MODEL`) | Bedrock `amazon.titan-embed-text-v1` (`BEDROCK_EMBEDDING_MODEL_ID`) |
 | Raw dimension | 768 | 1536 |
 | Dimension in index | 768 (native) | 768 (1536 reduced by a fixed projection) |
 | Vector store | Local OpenSearch container (`localhost:9200`, no auth) | OpenSearch Serverless collection (SigV4) |

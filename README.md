@@ -39,7 +39,9 @@ uv run python api_server.py
 
 Start only the OpenSearch service. The compose file's `rag-api` service also
 publishes port 8000, which conflicts with `api_server.py`. See
-[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the full setup.
+[Use a local chatbot client](docs/GETTING_STARTED.md#use-a-local-chatbot-client)
+for the supported CLI and React clients, prerequisites, and backend connections.
+See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the full setup.
 
 ### AWS (cloud) or serverless-local
 

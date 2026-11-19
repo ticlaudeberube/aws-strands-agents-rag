@@ -60,7 +60,10 @@ the production semantic-cache index has no records.
 
 ### Message receiving
 
-- Assistant responses stream in real time.
+- Assistant responses stream incrementally for fresh local Ollama generations.
+  Cache hits, guardrail/scope responses, and synchronous fallback clients may
+  still arrive as one chunk. Serverless chat keeps its existing synchronous
+  response contract.
 - Loading states are shown during generation.
 - Auto-scroll keeps newer messages visible.
 - Error responses are displayed with visible error markers.

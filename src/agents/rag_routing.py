@@ -770,6 +770,7 @@ def route_rag_query(
     grounding_retry_top_k_multiplier: int = 2,
     temperature: float = 0.3,
     max_tokens: int | None = None,
+    chunk_callback: Callable[[str], None] | None = None,
     metric_emitter: Callable[[str], None] | None = None,
     timing_recorder: Callable[[str, float, bool], None] | None = None,
     history: list[dict] | None = None,
@@ -813,6 +814,8 @@ def route_rag_query(
             ``grounding_retry_enabled``.
         temperature: LLM sampling temperature for generation.
         max_tokens: Optional max-token cap for generation.
+        chunk_callback: Optional callback invoked with each local streaming
+            generation chunk. When absent, generation remains synchronous.
         metric_emitter: Optional callback invoked with each warning-metric name.
         timing_recorder: Optional callback receiving ``(stage, milliseconds,
             failed)`` for backend calls. It receives no request or response data.
@@ -892,7 +895,7 @@ def route_rag_query(
             web_result.answer = NO_GROUNDING_ANSWER
             return web_result
         web_result.answer = _generate_from_sources(
-            llm, question, web_result.sources, temperature, max_tokens, history
+            llm, question, web_result.sources, temperature, max_tokens, history, chunk_callback
         )
         return web_result
 
@@ -987,7 +990,13 @@ def route_rag_query(
                     web_result.answer = NO_GROUNDING_ANSWER
                     return web_result
                 web_result.answer = _generate_from_sources(
-                    llm, question, web_result.sources, temperature, max_tokens, history
+                    llm,
+                    question,
+                    web_result.sources,
+                    temperature,
+                    max_tokens,
+                    history,
+                    chunk_callback,
                 )
                 return web_result
 
@@ -1034,7 +1043,7 @@ def route_rag_query(
             return web_result
 
         web_result.answer = _generate_from_sources(
-            llm, question, grounding_sources, temperature, max_tokens, history
+            llm, question, grounding_sources, temperature, max_tokens, history, chunk_callback
         )
         return web_result
 
@@ -1053,7 +1062,9 @@ def route_rag_query(
             metrics=result_metrics.metrics,
         )
 
-    answer = _generate_from_sources(llm, question, kb_sources, temperature, max_tokens, history)
+    answer = _generate_from_sources(
+        llm, question, kb_sources, temperature, max_tokens, history, chunk_callback
+    )
     grounding_score = compute_grounding_score(answer, kb_sources)
 
     # ---- Soft-steer: one widened-retrieval retry on weak grounding --------
@@ -1093,7 +1104,13 @@ def route_rag_query(
             )
             if retry_sources:
                 retry_answer = _generate_from_sources(
-                    llm, question, retry_sources, temperature, max_tokens, history
+                    llm,
+                    question,
+                    retry_sources,
+                    temperature,
+                    max_tokens,
+                    history,
+                    chunk_callback,
                 )
                 retry_grounding = compute_grounding_score(retry_answer, retry_sources)
                 # Keep the retry only if it grounds at least as well.
@@ -1401,6 +1418,7 @@ def _generate_from_sources(
     temperature: float,
     max_tokens: int | None,
     history: list[dict] | None = None,
+    chunk_callback: Callable[[str], None] | None = None,
 ) -> str:
     """Generate an answer from retrieved ``sources`` via the LLM (Req 5.6).
 
@@ -1422,6 +1440,21 @@ def _generate_from_sources(
                 max_tokens=max_tokens,
             )
         )
+
+    generate_stream = getattr(llm, "generate_stream", None)
+    if chunk_callback is not None and callable(generate_stream):
+        try:
+            chunks = generate_stream(prompt=prompt, temperature=temperature, max_tokens=max_tokens)
+        except TypeError:
+            # Protocol-minimal streaming clients may accept only the prompt.
+            chunks = generate_stream(prompt)
+        answer_chunks: list[str] = []
+        for chunk in chunks:
+            text = str(chunk)
+            if text:
+                answer_chunks.append(text)
+                chunk_callback(text)
+        return "".join(answer_chunks)
 
     try:
         return str(llm.generate(prompt=prompt, temperature=temperature, max_tokens=max_tokens))

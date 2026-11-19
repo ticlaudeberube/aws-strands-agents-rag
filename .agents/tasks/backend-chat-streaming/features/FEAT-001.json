@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Forward incremental Ollama generation deltas through the local shared RAG route and LocalOpenSearchAgent without changing serverless code paths.",
+  "status": "completed",
+  "steps": [
+    "Extend the local shared-route/routing generation boundary with an optional chunk callback that forwards Ollama generate_stream deltas while accumulating the complete answer for existing grounding, retry, cache, and metadata finalization.",
+    "Bridge the route worker thread to LocalOpenSearchAgent async stream_answer, stream_answer_no_cache, and force-web streaming with a thread-safe queue and completion sentinel, preserving early exits, cache hits, history, and request-local source/tier metadata.",
+    "Add mocked route/facade regressions proving multiple chunks arrive in order, the final answer is accumulated, and existing fallback/metadata paths remain valid."
+  ],
+  "acceptance_criteria": [
+    "A fresh local Ollama-backed answer can produce more than one backend chunk before the stream completes.",
+    "The shared route still returns the complete answer and runs its existing grounding and cache finalization logic.",
+    "Serverless callers do not use the local callback and Bedrock/agentcore_handler behavior remains unchanged.",
+    "Focused agent, routing, grounding, guardrail, and Ollama tests pass."
+  ],
+  "verification": [
+    "uv run pytest tests/unit/test_agents/test_rag_routing_streaming.py tests/unit/test_agents/test_local_opensearch_agent.py tests/unit/test_agents/test_rag_routing_grounding.py tests/unit/test_agents/test_guardrails.py",
+    "uv run ruff check src/agents/rag_routing.py src/agents/strands_graph_agent.py src/agents/local_opensearch_agent.py tests/unit/test_agents",
+    "uv run mypy src/agents/rag_routing.py src/agents/strands_graph_agent.py src/agents/local_opensearch_agent.py"
+  ],
+  "blocked_reason": null,
+  "findings": "Implemented local-only incremental Ollama generation through the shared route and LocalOpenSearchAgent using a thread-safe asyncio queue bridge. Fresh Ollama answers forward ordered chunks while preserving complete-answer grounding, retry, cache, metadata, history, and synchronous fallback behavior; cache, guardrail, scope, and unavailable paths remain single-frame fallbacks. Serverless Bedrock/Lambda paths were not changed to use the callback and remain synchronous. Focused verification passed: 58 agent/routing/grounding/guardrail tests; Ruff check; Ruff format check; mypy on the three changed source modules. Source-isolation grep found no document_loaders imports from src. Live Ollama/OpenSearch and serverless integration checks were not run because the FEAT-001 mocked verification does not require those services."
+}

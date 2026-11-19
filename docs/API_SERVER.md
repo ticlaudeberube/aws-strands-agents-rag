@@ -88,6 +88,13 @@ The live request model in `api_server.py` includes:
 
 The API returns the standard OpenAI-compatible completion payload with `choices`, `usage`, `sources`, and `timing` metadata.
 
+In local mode, a fresh Ollama-backed generation forwards each Ollama delta as it
+arrives through the SSE stream. The route still accumulates the complete answer
+before applying grounding, retry, cache, and source metadata finalization, so
+cache hits, guardrail/scope responses, and clients without streaming support may
+produce one answer frame. Serverless `POST /chat` remains synchronous and does
+not use the local Ollama callback.
+
 ## Endpoint reference
 
 The live routes in `api_server.py` (local mode):

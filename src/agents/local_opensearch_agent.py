@@ -238,6 +238,85 @@ class LocalOpenSearchAgent:
         self._last_stream_tier = result.tier_used
         return result.answer, result.sources
 
+    async def _stream_route(
+        self,
+        question: str,
+        top_k: int,
+        temperature: float | None,
+        max_tokens: int | None,
+        history: list[dict] | None = None,
+        force_web_search: bool = False,
+    ):  # noqa: ANN201
+        """Run the synchronous route in a worker while forwarding local chunks."""
+        loop = asyncio.get_running_loop()
+        events: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+
+        def enqueue(kind: str, payload: Any = None) -> None:
+            try:
+                loop.call_soon_threadsafe(events.put_nowait, (kind, payload))
+            except RuntimeError:
+                # The request loop may close while the worker is finishing.
+                pass
+
+        def on_chunk(chunk: str) -> None:
+            enqueue("chunk", chunk)
+
+        def run_route() -> None:
+            route_kwargs: dict[str, Any] = {"chunk_callback": on_chunk}
+            if force_web_search:
+                route_kwargs["force_web_search"] = True
+            else:
+                route_kwargs.update(
+                    top_k=top_k,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+            route_kwargs.update(_history_kwargs(history))
+            try:
+                result = self._shared_route(question, **route_kwargs)
+            except Exception as exc:  # noqa: BLE001 - forward route failures to the caller
+                enqueue("error", exc)
+            else:
+                enqueue("result", result)
+            finally:
+                enqueue("done")
+
+        worker = asyncio.create_task(asyncio.to_thread(run_route))
+        streamed_chunks: list[str] = []
+        try:
+            while True:
+                kind, payload = await events.get()
+                if kind == "chunk":
+                    text = str(payload)
+                    streamed_chunks.append(text)
+                    yield text
+                elif kind == "result":
+                    result = payload
+                    sources = list(result.sources)
+                    if result.cache_hit:
+                        for source in sources:
+                            source.setdefault("source_type", "cached")
+                    self._set_stream_metadata(sources, result.tier_used)
+
+                    # Cache hits and synchronous fallback clients do not emit
+                    # chunks. A post-generation caveat is sent as a suffix when
+                    # it was added after the streamed model output.
+                    if not streamed_chunks:
+                        yield result.answer
+                    else:
+                        generated = "".join(streamed_chunks)
+                        final_answer = str(result.answer)
+                        if final_answer.startswith(generated):
+                            suffix = final_answer[len(generated) :]
+                            if suffix:
+                                yield suffix
+                elif kind == "error":
+                    raise payload
+                elif kind == "done":
+                    break
+        finally:
+            await worker
+
     async def stream_answer(
         self,
         collection_name: str = "",  # noqa: ARG002
@@ -248,16 +327,10 @@ class LocalOpenSearchAgent:
         history: list[dict] | None = None,
         **_kwargs: Any,
     ):  # noqa: ANN201
-        result = await asyncio.to_thread(
-            self._run, question, top_k, temperature, max_tokens, history
-        )
-        self._last_stream_tier = result.tier_used
-        sources = list(result.sources)
-        if result.cache_hit:
-            for s in sources:
-                s.setdefault("source_type", "cached")
-        self._set_stream_metadata(sources, result.tier_used)
-        yield result.answer
+        async for chunk in self._stream_route(
+            question, top_k, temperature, max_tokens, history=history
+        ):
+            yield chunk
 
     async def stream_answer_no_cache(
         self,
@@ -269,11 +342,10 @@ class LocalOpenSearchAgent:
         history: list[dict] | None = None,
         **_kwargs: Any,
     ):  # noqa: ANN201
-        result = await asyncio.to_thread(
-            self._run, question, top_k, temperature, max_tokens, history
-        )
-        self._set_stream_metadata(list(result.sources), result.tier_used)
-        yield result.answer
+        async for chunk in self._stream_route(
+            question, top_k, temperature, max_tokens, history=history
+        ):
+            yield chunk
 
     def _set_stream_metadata(self, sources: list[dict], tier: str) -> None:
         """Store stream metadata for this request and legacy consumers."""
@@ -323,11 +395,15 @@ class LocalOpenSearchAgent:
                 "and TAVILY_API_KEY, then restart."
             )
             return
-        result = await asyncio.to_thread(
-            self._shared_route, question, force_web_search=True, **_history_kwargs(history)
-        )
-        self._set_stream_metadata(list(result.sources), result.tier_used)
-        yield result.answer
+        async for chunk in self._stream_route(
+            question,
+            top_k=5,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            history=history,
+            force_web_search=True,
+        ):
+            yield chunk
 
     def answer_question_web_search_only(
         self,

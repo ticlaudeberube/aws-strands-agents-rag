@@ -45,6 +45,7 @@ def _scope_stub() -> ScopeGate:
 
 def _fake_graph(route_calls: list[dict], route_threads: list[int] | None = None) -> dict:
     def shared_route(question: str, **kwargs: Any) -> _FakeRoutingResult:
+        kwargs.pop("chunk_callback", None)
         route_calls.append({"question": question, **kwargs})
         if route_threads is not None:
             route_threads.append(threading.get_ident())
@@ -171,6 +172,49 @@ async def test_force_web_stream_offloads_route_after_checks() -> None:
     assert route_threads and route_threads[0] != event_loop_thread
     assert route_calls == [{"question": ANCHORS[0], "force_web_search": True}]
     assert agent._last_stream_tier == "kb"
+
+
+@pytest.mark.asyncio
+async def test_stream_answer_forwards_backend_chunks_in_order() -> None:
+    route_calls: list[dict] = []
+
+    def shared_route(question: str, **kwargs: Any) -> _FakeRoutingResult:
+        callback = kwargs.pop("chunk_callback")
+        route_calls.append({"question": question, **kwargs})
+        callback("first ")
+        callback("second")
+        result = _FakeRoutingResult()
+        result.answer = "first second"
+        return result
+
+    with (
+        patch("src.tools.opensearch_client.OpenSearchClient.for_local") as mock_for_local,
+        patch(
+            "src.agents.strands_graph_agent.create_rag_graph",
+            return_value={
+                "shared_route": shared_route,
+                "backends": {"web_search": None},
+                "scope_gate": _scope_stub(),
+            },
+        ),
+    ):
+        mock_for_local.return_value.ensure_indexes.return_value = None
+        from src.agents.local_opensearch_agent import LocalOpenSearchAgent
+
+        agent = LocalOpenSearchAgent(_settings())
+        chunks = [chunk async for chunk in agent.stream_answer(question="q")]
+
+    assert chunks == ["first ", "second"]
+    assert "".join(chunks) == "first second"
+    assert route_calls == [
+        {
+            "question": "q",
+            "top_k": 5,
+            "temperature": None,
+            "max_tokens": None,
+        }
+    ]
+    assert agent.get_stream_metadata() == ([{"text": "ctx", "distance": 0.9}], "kb")
 
 
 @pytest.mark.asyncio

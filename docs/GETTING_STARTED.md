@@ -81,6 +81,42 @@ uv run python api_server.py
 curl http://localhost:8000/health
 ```
 
+### Use a local chatbot client
+
+The local setup supports two chatbot clients. Load documents into the local
+OpenSearch index before asking knowledge-base questions; the ingestion commands
+are in [Local vector backend (OpenSearch)](#local-vector-backend-opensearch).
+
+- **Interactive CLI.** Run this from the repository root:
+
+  ```bash
+  uv run python chatbots/interactive_chat.py
+  ```
+
+  The CLI creates a `LocalOpenSearchAgent` directly. It connects to Ollama and
+  a local OpenSearch container using the settings in `.env`; it does not call
+  the FastAPI server. Ollama must be running with `llama3.2:1b` and
+  `nomic-embed-text:v1.5`, and OpenSearch must be running. The CLI supports
+  `/help`, `/collections`, `/quit`, and `/exit`.
+
+- **React web chatbot.** Keep `uv run python api_server.py` running in one
+  terminal, then start the UI from the repository root in another:
+
+  ```bash
+  bash chatbots/build.sh dev
+  ```
+
+  Open [http://localhost:3000](http://localhost:3000). The `dev` helper installs
+  `chatbots/react-chatbot` dependencies when `node_modules` is missing and runs
+  the React development server. It does not start the API, Ollama, OpenSearch,
+  or document ingestion. In local mode the browser connects to the API at
+  `http://localhost:8000` by default and sends chat requests to
+  `/v1/chat/completions`. Set `REACT_APP_API_HOST` and `REACT_APP_API_PORT`
+  before starting the helper if the API uses another host or port.
+
+For the client source and UI-specific options, see
+[chatbots/README.md](../chatbots/README.md).
+
 ## Serverless quick start
 
 1. Copy the environment template:

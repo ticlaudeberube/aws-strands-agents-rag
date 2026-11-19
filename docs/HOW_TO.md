@@ -65,6 +65,10 @@ uv run python api_server.py
 curl http://localhost:8000/health
 ```
 
+For the supported local CLI and React chatbot commands, prerequisites, and
+backend connections, see
+[Use a local chatbot client](GETTING_STARTED.md#use-a-local-chatbot-client).
+
 ## 3. Serverless setup
 
 1. Copy the environment template:
@@ -141,8 +145,11 @@ credential path. It accepts no endpoint or index override.
 # local API
 uv run python api_server.py
 
-# local chat UI
+# local CLI chatbot (connects directly to Ollama and OpenSearch)
 uv run python chatbots/interactive_chat.py
+
+# local React chatbot (run with the API server already running)
+bash chatbots/build.sh dev
 
 # local health check
 curl http://localhost:8000/health

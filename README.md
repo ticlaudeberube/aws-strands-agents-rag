@@ -6,6 +6,12 @@ A RAG system with a local mode, a serverless-local mode that runs the AWS code p
 - Knowledge base: the Milvus product documentation (`document_loaders/milvus_docs/en`). Milvus the database is not part of this system.
 - AWS (cloud): API Gateway + Lambda + Bedrock + OpenSearch Serverless + ElastiCache + DynamoDB
 
+## Architecture
+
+![High-level AWS architecture diagram](docs/assets/aws-architecture/strands-rag-aws-architecture.png)
+
+[Editable Graphviz source](docs/assets/aws-architecture/strands-rag-aws-architecture.dot) · [SVG](docs/assets/aws-architecture/strands-rag-aws-architecture.svg) · [Architecture details](docs/ARCHITECTURE.md)
+
 ## Start here
 
 - [docs/HOW_TO.md](docs/HOW_TO.md) — practical setup and usage guide

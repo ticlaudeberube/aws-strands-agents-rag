@@ -519,10 +519,12 @@ uv run python scripts/prime_serverless_cache.py \
 ```
 
 The command invokes only
-`strands-rag-dev-aoss-cache-prime` in `us-east-1`. The function validates the configured collection endpoint and cache mapping
-before writing, bounds and deduplicates source rows, checks logical cache keys
-before embedding, never deletes or recreates an index, omits explicit document
-IDs, and returns counts/status and sanitized error types only. It does not return or log questions, answers,
+`strands-rag-dev-aoss-cache-prime` in `us-east-1`. The function validates the
+configured collection endpoint and cache mapping before writing, bounds and
+deduplicates source rows, checks logical cache keys before embedding, never
+deletes or recreates an index, omits explicit document IDs, and returns
+counts/status and sanitized error types only. It does not return or log
+questions, answers,
 sources, vectors, tokens, cookies, credentials, or raw exception text. Do not
 run the command, invoke a production Lambda, prime a cache, reindex documents,
 or apply/destroy Terraform as part of read-only validation.

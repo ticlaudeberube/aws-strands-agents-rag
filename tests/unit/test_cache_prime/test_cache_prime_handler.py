@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from src.cache_prime import cache_prime_handler as handler
+from src.config.settings import Settings
 from src.tools.bedrock_client import BedrockClient
 
 ENDPOINT = "https://abc123.us-east-1.aoss.amazonaws.com"
@@ -412,7 +413,7 @@ class _FailingBedrockRuntime:
 
 def test_cache_prime_bedrock_logs_are_sanitized(caplog: pytest.LogCaptureFixture) -> None:
     client = BedrockClient(
-        settings=_settings(),
+        settings=cast("Settings", _settings()),
         client=_FailingBedrockRuntime(),
         sanitize_errors=True,
     )

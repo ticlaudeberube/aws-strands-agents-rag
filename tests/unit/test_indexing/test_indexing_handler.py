@@ -139,6 +139,12 @@ class FakeManifestTable:
         item["updated_at"] = ExpressionAttributeValues[":updated_at"]
 
 
+class _StatusError(RuntimeError):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
+
+
 class FakeServerlessOpenSearch:
     def __init__(self, *, raise_after_write=False, status_code=None, ensure_failures=0):
         self.raise_after_write = raise_after_write
@@ -165,9 +171,7 @@ class FakeServerlessOpenSearch:
         self.events.append("index_document")
         self.attempts += 1
         if self.status_code is not None:
-            error = RuntimeError(f"HTTP {self.status_code}")
-            error.status_code = self.status_code
-            raise error
+            raise _StatusError(self.status_code)
         self.indexed.append(
             {
                 "index": index,

@@ -3,22 +3,27 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
-from botocore.exceptions import ReadTimeoutError
+from botocore.exceptions import ReadTimeoutError  # type: ignore[import-untyped]
 
+from src.config.settings import Settings
 from src.tools.dynamodb_client import DynamoDBClient, SessionWriteError
 
 
-def _settings() -> SimpleNamespace:
-    return SimpleNamespace(
-        aws_region="us-east-1",
-        dynamodb_session_table="sessions",
-        dynamodb_analytics_table=None,
-        dynamodb_connect_timeout_seconds=2,
-        dynamodb_read_timeout_seconds=3,
-        dynamodb_max_attempts=2,
+def _settings() -> Settings:
+    return cast(
+        Settings,
+        SimpleNamespace(
+            aws_region="us-east-1",
+            dynamodb_session_table="sessions",
+            dynamodb_analytics_table=None,
+            dynamodb_connect_timeout_seconds=2,
+            dynamodb_read_timeout_seconds=3,
+            dynamodb_max_attempts=2,
+        ),
     )
 
 

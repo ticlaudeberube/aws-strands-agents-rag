@@ -13,7 +13,7 @@ from scripts.redrive_indexing import main, redrive, select_candidates, select_le
 class _Table:
     def __init__(self, items):
         self.items = items
-        self.calls = []
+        self.calls: list[dict[str, object]] = []
         self.deletes = []
 
     def scan(self, **kwargs):
@@ -26,7 +26,7 @@ class _Table:
 
 class _Lambda:
     def __init__(self, error: Exception | None = None):
-        self.calls = []
+        self.calls: list[dict[str, object]] = []
         self.error = error
 
     def invoke(self, **kwargs):

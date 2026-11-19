@@ -29,9 +29,9 @@ Follow-up questions (requests with prior turns) are handled in the shared router
 The router builds one standalone search text from the most recent
 `FOLLOWUP_USER_TURNS` user questions (default 3) and the current question. That
 text drives the scope check, embedding, and KB search. Follow-ups skip every cache
-layer. Generation sees a transcript of recent turns. A condenser that rewrites
-the follow-up with a model was removed: it did not beat the join on the eval (see
-[EVAL_LOCAL.md](EVAL_RESULTS.md#multi-hop-condenser-evaluation)). The difference
+layer. Generation sees a transcript of recent turns. A model that rewrites
+the follow-up was evaluated and not adopted; the join did better (see
+[EVAL_RESULTS.md](EVAL_RESULTS.md#multi-hop-condenser-evaluation)). The difference
 between modes is the backend wiring, not the agent logic itself.
 The graph uses a vector-store role rather than requiring one vendor's product.
 OpenSearch is the vector engine in both modes — a local OpenSearch container for
@@ -70,14 +70,14 @@ historical.
 
 ## Frameworks
 
-**Strands Agents** (`strands-agents`, pinned to `>=1.27.0` in `pyproject.toml`) is an open-source Python SDK for building LLM agents. This project uses it in two places:
+**Strands Agents** (`strands-agents`) is an open-source Python SDK for building LLM agents. This project uses it in two places:
 
 - `topic_agent` and `security_agent` in `src/agents/strands_graph_agent.py` are `strands.Agent` instances. Each has a system prompt, a fast model, and no tools (`tools=[]`). They classify a question as in scope or safe.
 - The Lambda package installs the `strands-agents[otel]` extra. The ADOT wrapper instruments it at runtime (see the OpenTelemetry section in [ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md)).
 
 The three-node flow is not Strands' multi-agent graph. `create_rag_graph` in the same file builds the node and edge definitions in project code. Retrieval, caching, grounding, web fallback, and answer generation call the project's own clients (`OllamaClient` or `BedrockClient`) directly. No Strands tool or `@tool` function is used.
 
-**AgentCore** is an AWS managed service for running agents, with runtime, memory, gateway, and identity features. This project does not deploy it. The Terraform deploys the Lambda handler (`src.agents.agentcore_handler.lambda_handler`) directly. The source package keeps the handler in `src/agents/agentcore_handler.py`; the name remains in the Docker Compose project name (`agentcore-rag`) and in the `bedrock-agentcore` MCP server, which gives Kiro access to AgentCore documentation and resources during development.
+**AgentCore** is an AWS managed service for running agents, with runtime, memory, gateway, and identity features. This project does not deploy it. The Terraform deploys the Lambda handler (`src.agents.agentcore_handler.lambda_handler`) directly. The handler code is in `src/agents/agentcore_handler.py`.
 
 ## Local mode
 
@@ -140,7 +140,7 @@ DEPLOYMENT_MODE=local
 DEPLOYMENT_MODE=serverless
 ```
 
-This is the actual source of truth in the current project. There is no supported legacy `use_agentcore` toggle in the live configuration.
+`DEPLOYMENT_MODE` is the only mode switch.
 
 ## Runtime responsibilities
 
@@ -154,5 +154,15 @@ This is the actual source of truth in the current project. There is no supported
 
 ## Practical guidance
 
-Choose a mode in [GETTING_STARTED.md](GETTING_STARTED.md#which-mode-to-use). For setup steps, see
-[GETTING_STARTED.md](GETTING_STARTED.md) and [API_SERVER.md](API_SERVER.md).
+Use local mode when:
+- you are developing locally
+- you want to save hosting and inference money
+- You need offline imporved confidentiality
+- You need to measure answer quality and latency with the evaluation harness
+- you need quick demos
+
+Use the serverless code path (AWS (cloud) or serverless-local) when:
+- you need a cloud managed infrastructure
+- you need the deployed dev/cloud stack or an approved staging/production deployment
+
+See [docs/GETTING_STARTED.md](GETTING_STARTED.md) and [docs/API_SERVER.md](API_SERVER.md) for concrete setup instructions.

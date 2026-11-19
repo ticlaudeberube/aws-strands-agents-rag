@@ -189,7 +189,7 @@ serverless-local does not skip persistence based on that reserve. Local mode
 does not use this serverless DynamoDB client. A write failure or skipped write
 does not discard the already-computed answer.
 
-The app does not rely on a legacy `use_agentcore` flag. The supported switch is `DEPLOYMENT_MODE`.
+The supported switch is `DEPLOYMENT_MODE`.
 
 ### Scope gate threshold
 

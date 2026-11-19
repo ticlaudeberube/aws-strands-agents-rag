@@ -98,11 +98,8 @@ is not the bottleneck.
   uv pip install -e '.[dev]'      # includes MLflow; or: uv pip install -e '.[eval]'
   ```
 
-  This pulls in MLflow. The project pins `mlflow>=3.0,<4` (in the `eval` extra
-  of `pyproject.toml`), so the harness and the UI run on MLflow 3.x. Keep the
-  pin bounded to one major: an MLflow-3 store cannot be read by MLflow 2 and
-  vice-versa, so an unbounded range makes CI non-reproducible and can leave a
-  store the other major refuses to open.
+  This pulls in MLflow. Use MLflow 3.x. An MLflow 3 store cannot be read by MLflow 2, and MLflow 2
+  cannot read an MLflow 3 store, so stay on one major version.
 
 ## MLflow stores: pick one and stay consistent
 MLflow runs and traces are written to a **tracking store**, and the eval script and
@@ -178,8 +175,7 @@ Procedure:
    ```bash
    curl -s -X DELETE localhost:9200/rag-kb,rag-cache
    ```
-5. **Reload the corpus.** This recreates `rag-kb` from the precomputed embeddings, with
-   6,878 documents:
+5. **Reload the corpus.** This recreates `rag-kb` from the precomputed embeddings:
    ```bash
    uv run python document_loaders/load_embeddings_from_json.py
    ```
@@ -296,7 +292,7 @@ In the UI (`http://127.0.0.1:5001`):
 | Traces tab is empty                       | The UI must read the same store as the eval (`sqlite:///mlflow.db`). Confirm the eval run finished without errors. |
 | Connection refused to `127.0.0.1:5001`    | The UI is not running. Start it with the command in the quick reference. |
 | `mlflow is not installed`                 | Install the eval extra: `uv pip install -e '.[eval]'`.                                           |
-| DB/schema or alembic revision error on UI start | The `mlflow.db` was created by a different MLflow major. Stay on the pinned 3.x, or archive/delete `mlflow.db` to start fresh (loses prior runs). |
+| DB/schema or alembic revision error on UI start | The `mlflow.db` was created by a different MLflow major. Stay on MLflow 3.x, or archive/delete `mlflow.db` to start fresh (loses prior runs). |
 | `Errored questions` in the summary        | Ollama/OpenSearch unreachable. Start Local Mode backends (see `docs/GETTING_STARTED.md`).       |
 
 ## Typical dev loop
@@ -353,9 +349,9 @@ usage and known failure modes.
 `scripts/eval_scope.py` scores the scope decision alone, with no retrieval or
 generation. It uses two labeled sets:
 
-- `eval/scope_labels.jsonl` (47 questions, 14 follow-ups with history). Used to
+- `eval/scope_labels.jsonl`. Used to
   pick the anchor set and the thresholds.
-- `eval/scope_heldout.jsonl` (29 questions, 5 follow-ups). Not used for tuning.
+- `eval/scope_heldout.jsonl`. Not used for tuning.
   Check thresholds against it before changing them.
 
 ```bash
@@ -383,7 +379,7 @@ Measured results and caveats are in [EVAL_RESULTS.md](EVAL_RESULTS.md#scope-clas
 follow-up improves KB retrieval. Each case in `eval/followup_pairs.jsonl` runs one
 KB search per strategy (raw, join_last_turn, join_recent_turns; top 5,
 local OpenSearch `rag-kb`, Ollama `nomic-embed-text`). The first two-strategy
-comparison is recorded below. The condensed strategy was removed with the condenser.
+comparison is recorded below.
 A case is a hit when a returned chunk contains one of the case's expected terms.
 
 ```bash
@@ -398,4 +394,4 @@ Measured results, including the decision, are in [EVAL_RESULTS.md](EVAL_RESULTS.
 A model-based query condenser was evaluated and removed. The join of recent user turns
 (`join_recent_turns`) replaced it. Results are in
 [EVAL_RESULTS.md](EVAL_RESULTS.md#multi-hop-condenser-evaluation). To test the condenser again,
-restore it from git history before its removal.
+restore it from git history.

@@ -6,7 +6,7 @@ detailed diagram, and what is still unconfirmed. For the high-level design, see
 
 ## Detailed diagram
 
-For implementation and deployment evidence only, the [detailed Graphviz source](assets/aws-architecture/strands-rag-aws-architecture-detailed.dot), [detailed SVG](assets/aws-architecture/strands-rag-aws-architecture-detailed.svg), and [detailed PNG](assets/aws-architecture/strands-rag-aws-architecture-detailed.png) preserve the earlier resource-level view. The detailed artifacts are reference material, not the primary presentation diagram.
+For implementation and deployment evidence only, the [detailed Graphviz source](assets/aws-architecture/strands-rag-aws-architecture-detailed.dot), [detailed SVG](assets/aws-architecture/strands-rag-aws-architecture-detailed.svg), and [detailed PNG](assets/aws-architecture/strands-rag-aws-architecture-detailed.png) preserve the resource-level view. The detailed artifacts are reference material, not the primary presentation diagram.
 
 ## Observed resources
 

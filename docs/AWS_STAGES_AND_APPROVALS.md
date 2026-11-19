@@ -72,8 +72,6 @@ managed endpoint and sets `AllowFromPublic = false`.
 
 - **Terraform version:** `versions.tf` requires `>= 1.5.0`. Use Terraform 1.17.2
   for validation and deployment.
-- **AWS provider:** pinned to `~> 5.95`, which satisfies the networking module's
-  `>= 5.79` floor.
 - **Embedding dimension:** Titan returns 1536 dimensions, and the OpenSearch
   indexes are 768-dimensional. A fixed projection reduces 1536 to 768. Documents
   and queries must use the same projection. See

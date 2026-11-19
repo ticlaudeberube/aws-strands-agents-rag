@@ -32,7 +32,6 @@ This is the current, active documentation set for the project.
 
 ## Interfaces and tooling
 
-- [MCP_USAGE.md](MCP_USAGE.md) — the MCP servers Kiro uses on this project, and when to enable each
 - MCP server: the `/api/mcp/*` REST surface (see [API_SERVER.md](API_SERVER.md)) exposes the agent's tools (`src/mcp/mcp_server.py`)
 - Document ingestion (corpus seed): `uv run python document_loaders/load_docs_opensearch.py` (see [HOW_TO.md](HOW_TO.md))
 - Document ingestion (local OpenSearch): `uv run python scripts/ingest_local_opensearch.py` (see [GETTING_STARTED.md](GETTING_STARTED.md))
@@ -45,7 +44,3 @@ This is the current, active documentation set for the project.
 - AWS deployment: use `DEPLOYMENT_MODE=serverless`
 - Need runtime behavior details: read [API_SERVER.md](API_SERVER.md)
 - Need architecture context: read [ARCHITECTURE.md](ARCHITECTURE.md)
-
-## Notes
-
-This index intentionally excludes historical or implementation-archive documents that no longer reflect the current code or configuration.

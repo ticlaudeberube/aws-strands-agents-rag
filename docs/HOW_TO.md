@@ -148,5 +148,3 @@ Use these files as the authoritative reference. Do not rely on older historical 
 - Confirm `curl http://localhost:8000/health` returns the server status.
 - Confirm local mode has Ollama and its configured vector DB available.
 - Confirm serverless mode has AWS and OpenSearch settings configured.
-
-This keeps the documentation grounded in real runtime behavior instead of legacy design notes.

@@ -93,8 +93,8 @@ deduplication record, and automatic re-indexing when a source object changes.
 
 Classic OpenSearch Serverless `VECTORSEARCH` collections reject caller-supplied
 explicit document IDs. The cloud indexing path therefore lets AOSS generate the
-physical ID and stores a stable logical `chunk_key` in metadata, with the
-DynamoDB chunk manifest used to make retries idempotent. Local OpenSearch keeps
+physical ID and stores a stable logical `chunk_key` in metadata, The
+DynamoDB chunk manifest makes retries idempotent. Local OpenSearch keeps
 its explicit-ID upsert behavior. Cloud KB and cache writes omit the local
 `refresh=True` request because Classic AOSS rejects that refresh policy; they
 rely on the service's normal refresh behavior instead. Zero or partial chunk
@@ -113,8 +113,7 @@ failure logs a warning and skips that chunk.
 ### 2.3 Local, bulk JSON path (`document_loaders/`)
 
 `load_docs_opensearch.py` embeds a markdown corpus with Ollama in batches and
-writes `data/embeddings.json` (6,878 records of `{id, vector, text, metadata}`,
-768-dim, about 144 MB). `load_embeddings_from_json.py` then bulk-loads that file
+writes `data/embeddings.json` (records of `{id, vector, text, metadata}`, 768-dim). `load_embeddings_from_json.py` then bulk-loads that file
 into the local index with `opensearchpy.helpers.bulk`. The `document_loaders/`
 package must not import from `src/`, so it has its own `OpenSearchVectorDB`
 client (`document_loaders/core/tools.py`). That client talks plain HTTP with no

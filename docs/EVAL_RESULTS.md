@@ -95,8 +95,7 @@ retrieval only, not generated answers.
 
 ## Multi-hop condenser evaluation
 
-This section records why the model-based condenser was removed. Its code is no longer in the repo.
-To test it again, restore it from git history before its removal.
+The model-based condenser was not adopted. Its code is not in the repo. To test it again, restore it from git history.
 
 The script scores four query strategies per case:
 

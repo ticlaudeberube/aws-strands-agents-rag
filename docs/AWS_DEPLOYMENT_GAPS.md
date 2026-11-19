@@ -38,8 +38,8 @@ regenerate the saved plan whenever the source, dependencies, package bytes, or h
 
 ### 3. ✅ Terraform remote-state backend bootstrapped
 `backend.tf` points at S3 bucket `strands-rag-tfstate` and DynamoDB lock table
-`strands-rag-tflock`. Both were created by hand in us-east-1 on 2026-11-15
-(Terraform cannot create its own state store). See [DEPLOYMENT.md](DEPLOYMENT.md) step 3.
+`strands-rag-tflock`. Terraform cannot create its own state store, so the bootstrap in
+[DEPLOYMENT.md](DEPLOYMENT.md) section 3 creates both.
 
 ### 4. ✅ Terraform stack deployed with a regional REST API
 

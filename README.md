@@ -11,6 +11,25 @@ It runs in three modes:
 
 Live app: https://d2coghxlhdlkyr.cloudfront.net/
 
+## Proof of concept
+
+This is a proof of concept. It shows how to build a RAG application with Strands Agents, Amazon
+Bedrock, and OpenSearch. It is not a supported product.
+
+The sample topic is vector databases, and the knowledge base is the Milvus product documentation.
+You can point the app at other content, but a new corpus alone is not enough:
+
+1. **Replace the documents.** Load your own corpus into the knowledge base. See
+   [VECTORIZATION.md](docs/VECTORIZATION.md).
+2. **Redefine the topic.** The scope gate and prompts describe vector databases. Update the scope
+   anchors in `src/agents/guardrails.py` and the scope prompts in `src/agents/prompts.py`. Then
+   re-run `scripts/eval_scope.py` and recalibrate the thresholds.
+3. **Re-index.** Documents and queries must use the same embedding model and projection. Re-index
+   after any change to either.
+4. **Review data handling.** Local mode keeps documents on your machine. When enabled, web search sends the
+   question text to Tavily, so review that before using proprietary questions. The
+   answer cache also stores questions and answers.
+
 ## Choose your path
 
 ### Run it locally

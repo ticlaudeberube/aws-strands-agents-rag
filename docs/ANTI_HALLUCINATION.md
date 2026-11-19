@@ -135,7 +135,7 @@ raises, the query is blocked or rejected, and the error is logged. A failed
 embedding call in serverless mode therefore rejects the query. There is no
 keyword fallback.
 
-The keyword check in `src/agents/topic_scope.py` is no longer used at runtime.
+The runtime does not use the keyword check in `src/agents/topic_scope.py`. Only the offline baseline in `scripts/eval_scope.py` uses it.
 It remains the offline baseline for `scripts/eval_scope.py`. The graph nodes
 `topic_check` and `security_check` in `create_rag_graph` still call keyword
 functions, but the runtime entry points call `shared_route` directly and do not
@@ -194,9 +194,8 @@ configuration and operational notes.
 ### Layer 5 — Correct routing classification
 
 `is_time_sensitive_query` (`src/agents/rag_routing.py`) classifies temporal
-queries with **word-boundary** matching, so "renew" / "newcomer" no longer
-trigger a time-sensitive cache bypass while "new" / "newest" / "latest" still
-do. The local `_is_time_sensitive_query` delegates to this shared function, so
+queries with **word-boundary** matching, so "renew" and "newcomer" do not trigger a
+time-sensitive cache bypass, while "new", "newest", and "latest" do. The local `_is_time_sensitive_query` delegates to this shared function, so
 both modes classify identically (single source of truth).
 
 ## Configuration

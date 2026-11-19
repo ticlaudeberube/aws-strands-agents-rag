@@ -154,19 +154,23 @@ Done:
   Bedrock/OpenSearch/Lambda), selected by `DEPLOYMENT_MODE`.
 - Full Terraform stack under `infrastructure/terraform/` (seven modules:
   networking, data, guardrails, compute, api, frontend, observability).
+- The remote-state backend is bootstrapped, with state stored per stage.
+- The `dev` environment has observed resources and partial remote state from an
+  initial apply attempt. Staging and production are not applied.
 - `terraform validate` + `terraform fmt -check` pass for the whole root module.
 
-Left to do before the app runs in AWS (all covered below):
-1. Configure AWS credentials.
-2. **Bootstrap the Terraform state backend** (S3 bucket + DynamoDB lock table)
-   with the standalone root in `infrastructure/terraform/bootstrap/`.
-   *This is the "backend bucket doesn't exist yet" item.*
-3. Build + package the Lambda deployment artifact(s).
-4. `terraform init` (real backend) → `plan` → `apply` per environment.
-5. Build the React app with serverless env vars and sync it to S3 + invalidate
-   CloudFront.
-6. Create the OpenSearch indexes (done by the app at runtime) and load the KB.
-7. Enable Bedrock model access in the AWS account/region.
+Before the next approved AWS deployment:
+1. Configure AWS credentials and confirm Bedrock model access in `us-east-1`.
+2. Build the finalized Lambda deployment artifact and matching SHA-256 hash.
+3. Inspect the matching stage state and create a fresh saved plan.
+4. Review the corrected REST API, artifact bucket/object, Lambda versions, and
+   any stateful-resource changes.
+5. Apply only the reviewed saved plan after explicit approval for that stage.
+6. Build and publish the React frontend, then load the OpenSearch indexes and KB
+   after the stack is ready.
+
+The initial `dev` apply was partial, so do not assume the stack is empty or
+reuse an old plan. The detailed state inspection and approval workflow is below.
 
 ---
 
@@ -297,8 +301,8 @@ dependencies.
 
 ## 5. Deploy the infrastructure
 
-Each stage keeps its own state object. Inspect the existing remote state first,
-then initialize the matching backend key. A failed apply can leave successful
+Each stage keeps its own state object. Initialize the matching backend key first,
+then inspect the existing remote state. A failed apply can leave successful
 resources in state, so do not assume this stack is empty. The API Gateway HTTP
 API resources from the failed `dev` attempt are intentionally replaced by the
 regional REST API graph; Cognito, WAF, networking, data, guardrail, frontend,
@@ -308,10 +312,11 @@ addresses where possible.
 ```bash
 REPO=$(git rev-parse --show-toplevel)
 cd "$REPO/infrastructure/terraform"
-terraform state list
-terraform state show 'module.api.aws_apigatewayv2_api.this' # may be absent after a prior partial state
-terraform state show 'module.api.aws_wafv2_web_acl.this'
 terraform init -reconfigure -backend-config="key=serverless-deployment/dev/terraform.tfstate"
+terraform state list
+terraform state show 'module.api.aws_api_gateway_rest_api.this' # current REST API target, may be absent in partial state
+terraform state show 'module.api.aws_apigatewayv2_api.this' # old partial address, may be absent
+terraform state show 'module.api.aws_wafv2_web_acl.this'
 ```
 
 Finalize the ZIP and its hash before creating the saved plan. The path and hash

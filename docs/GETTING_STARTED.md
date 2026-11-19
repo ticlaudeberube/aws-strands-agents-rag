@@ -18,7 +18,7 @@ Three runtime setups exist. They differ in where the backends run, not in the ag
 
 - **Local.** Daily development and debugging. Use it for prompt, retrieval, and UI work. It needs no AWS account.
 - **Serverless-local.** Check the AWS code path (Lambda handler, Bedrock calls, DynamoDB sessions) before a deploy. Use it for a few targeted runs, not for bulk evaluation, because every chat message calls Bedrock.
-- **AWS (cloud).** Only after `terraform apply` for a stage. Use `dev` first. The stack is not applied yet (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+- **AWS (cloud).** The `dev` environment has observed resources in `us-east-1`, but its initial apply was partial. Inspect the remote state and a fresh corrected plan before an approved apply; staging and prod are not applied. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### What costs money
 
@@ -102,11 +102,14 @@ AWS_REGION=us-east-1
 BEDROCK_INFERENCE_MODEL_ID=amazon.nova-lite-v1:0
 BEDROCK_EMBEDDING_MODEL_ID=amazon.titan-embed-text-v1
 OPENSEARCH_ENDPOINT=https://...
+DYNAMODB_CHUNK_MANIFEST_TABLE=strands-rag-dev-chunk-manifest
 REDIS_ENDPOINT=...
 TAVILY_API_KEY=...
 ```
 
-4. Use the productized serverless entrypoint for your AWS deployment flow.
+4. For serverless-local, follow [SERVERLESS_LOCAL.md](SERVERLESS_LOCAL.md). For AWS
+   deployment, follow the approval-gated Terraform workflow in
+   [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Common commands
 
@@ -130,7 +133,15 @@ The settings file is the live source of truth for runtime selection:
 
 Key defaults in code: `llama3.2:1b` for Ollama generation, `nomic-embed-text:v1.5`
 for Ollama embeddings, `amazon.nova-lite-v1:0` for Bedrock generation, and
-`FOLLOWUP_USER_TURNS=3`. Local `.env` files may override them.
+`FOLLOWUP_USER_TURNS=3`. Local `.env` files may override them. The serverless
+DynamoDB session writer uses bounded botocore calls by default:
+`DYNAMODB_CONNECT_TIMEOUT_SECONDS=2`, `DYNAMODB_READ_TIMEOUT_SECONDS=3`, and
+`DYNAMODB_MAX_ATTEMPTS=2` (including the initial attempt). The Lambda handler
+skips persistence when less than `DYNAMODB_PERSISTENCE_MIN_REMAINING_MS=5000`
+milliseconds remain. A write failure or skipped write does not discard the
+already-computed answer. These settings affect serverless persistence only;
+local mode and serverless-local continue to use their existing behavior when no
+Lambda context is available.
 
 The app does not rely on a legacy `use_agentcore` flag. The supported switch is `DEPLOYMENT_MODE`.
 

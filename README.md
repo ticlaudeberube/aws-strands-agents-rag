@@ -1,6 +1,6 @@
 # AWS Strands Agents RAG
 
-A RAG system with a local mode, a serverless-local mode that runs the AWS code path against local containers and real Bedrock calls without deploying to AWS, and an AWS (cloud) deployment defined in Terraform that is not applied yet.
+A RAG system with a local mode, a serverless-local mode that runs the AWS code path against local containers and real Bedrock calls without deploying to AWS, and an AWS (cloud) deployment defined in Terraform. The `dev` environment has observed AWS resources in `us-east-1`; its initial apply was partial and the corrected configuration remains approval-gated. Staging and production are not applied.
 
 - Local: FastAPI + Ollama + a local OpenSearch container
 - Knowledge base: the Milvus product documentation (`document_loaders/milvus_docs/en`). Milvus the database is not part of this system.
@@ -10,7 +10,7 @@ A RAG system with a local mode, a serverless-local mode that runs the AWS code p
 
 - [docs/HOW_TO.md](docs/HOW_TO.md) — practical setup and usage guide
 - [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — setup steps for each mode
-- [docs/SERVERLESS_LOCAL.md](docs/SERVERLESS_LOCAL.md) — run serverless-local (real Bedrock + local containers) (real Bedrock + local OpenSearch/Redis), CLI and GUI
+- [docs/SERVERLESS_LOCAL.md](docs/SERVERLESS_LOCAL.md) — run serverless-local (real Bedrock + local OpenSearch/Redis/DynamoDB), CLI and GUI
 - [docs/AWS_DEPLOYMENT_GAPS.md](docs/AWS_DEPLOYMENT_GAPS.md) — what stands between local serverless and a real AWS deploy
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — runtime architecture and routing
 - [docs/API_SERVER.md](docs/API_SERVER.md) — API contract and endpoints
@@ -46,10 +46,11 @@ To exercise serverless mode **locally** (real Bedrock + local OpenSearch/Redis,
 no AWS deploy), see [docs/SERVERLESS_LOCAL.md](docs/SERVERLESS_LOCAL.md).
 
 The AWS infrastructure is defined as Terraform under
-[`infrastructure/terraform/`](infrastructure/terraform/). It is validated and
-planned for `dev`, and the remote-state backend (S3 + DynamoDB) is bootstrapped.
-It is **not yet applied**. The prerequisites, backend bootstrap, and
-deploy/teardown workflow are documented in
+[`infrastructure/terraform/`](infrastructure/terraform/). The remote-state backend
+is bootstrapped, and the `dev` environment has partial state from an initial
+apply attempt. Review the current state and a fresh corrected plan before any
+approved apply; staging and production are not applied. The prerequisites,
+backend bootstrap, and deploy/teardown workflow are documented in
 [infrastructure/terraform/DEPLOYMENT.md](infrastructure/terraform/DEPLOYMENT.md).
 
 ## Core runtime flow

@@ -46,12 +46,11 @@ cp .env.example .env
 DEPLOYMENT_MODE=local
 ```
 
-3. Start the local vector DB stack:
+3. Start the required local service. Starting the compose file's `rag-api`
+   service also publishes port 8000, which conflicts with `api_server.py`:
 
 ```bash
-cd docker
-docker-compose up -d
-cd ..
+docker compose -f docker/docker-compose.yml up -d opensearch
 ```
 
 4. Start the API:

@@ -95,12 +95,15 @@ are in [Local vector backend (OpenSearch)](#local-vector-backend-opensearch).
 
   The CLI creates a `LocalOpenSearchAgent` directly. It connects to Ollama and
   a local OpenSearch container using the settings in `.env`; it does not call
-  the FastAPI server. Ollama must be running with `llama3.2:1b` and
-  `nomic-embed-text:v1.5`, and OpenSearch must be running. The CLI supports
-  `/help`, `/collections`, `/quit`, and `/exit`.
+  the FastAPI server. Ollama must be running with the configured generation and
+  embedding models. The defaults are `llama3.2:1b` and `nomic-embed-text:v1.5`;
+  override them with `OLLAMA_MODEL` and `OLLAMA_EMBEDDING_MODEL` in `.env` when
+  needed. OpenSearch must also be running. The CLI supports `/help`,
+  `/collections`, `/quit`, and `/exit`.
 
-- **React web chatbot.** Keep `uv run python api_server.py` running in one
-  terminal, then start the UI from the repository root in another:
+- **React web chatbot.** Node.js and npm are required. Keep
+  `uv run python api_server.py` running in one terminal, then start the UI in
+  another from the repository root:
 
   ```bash
   bash chatbots/build.sh dev

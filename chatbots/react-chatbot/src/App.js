@@ -462,54 +462,64 @@ function App() {
         return fullText;
       };
 
-      // Process streaming response using Server-Sent Events (SSE)
+      // Process streaming response using Server-Sent Events (SSE). A ReadableStream
+      // read may end in the middle of an SSE line, so retain that partial line
+      // until the next read instead of dropping or parsing it prematurely.
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullText = '';
       const sourcesRef = { current: [] };  // Use ref to track sources
       const responseTypeRef = { current: 'rag' };  // Track response type from API
       let chunkCount = 0;
+      let pendingLine = '';
+
+      const processStreamLine = (line) => {
+        if (line.trim().length === 0) return;
+
+        // Parse response_type and timing if present in this chunk
+        if (line.startsWith('data: ')) {
+          const jsonStr = line.substring(6).trim();
+          if (!jsonStr) return;
+          try {
+            const data = JSON.parse(jsonStr);
+            // Check for timing data in the streaming response
+            if (data.timing?.response_type) {
+              responseTypeRef.current = data.timing.response_type;
+              console.log('📊 Response type from API timing:', data.timing.response_type,
+                        'is_cached:', data.timing.is_cached);
+            }
+            // Fallback: check root level for backward compatibility
+            else if (data.response_type) {
+              responseTypeRef.current = data.response_type;
+              console.log('📊 Response type from API root:', data.response_type);
+            }
+          } catch (e) {
+            // Ignore parse errors, continue with chunk parsing
+          }
+        }
+
+        fullText = parseStreamChunk(line, fullText, setMessages, assistantMessageId, sourcesRef);
+      };
 
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) {
-            console.log(`✓ Stream ended. Total chunks read: ${chunkCount}, final text length: ${fullText.length}`);
-            break;
+          const chunk = decoder.decode(value || new Uint8Array(), { stream: !done });
+          if (chunk) {
+            chunkCount++;
+            console.log(`📦 Response chunk #${chunkCount} (${chunk.length} bytes)`);
+            const lines = (pendingLine + chunk).split('\n');
+            pendingLine = lines.pop() || '';
+            console.log(`   Split into ${lines.length} complete lines`);
+            lines.forEach(processStreamLine);
           }
 
-          const chunk = decoder.decode(value, { stream: true });
-          chunkCount++;
-          console.log(`📦 Response chunk #${chunkCount} (${chunk.length} bytes)`);
-          const lines = chunk.split('\n');
-          console.log(`   Split into ${lines.length} lines`);
-
-          for (const line of lines) {
-            if (line.trim().length === 0) continue;
-
-            // Parse response_type and timing if present in this chunk
-            if (line.startsWith('data: ')) {
-              const jsonStr = line.substring(6).trim();
-              if (!jsonStr) continue;
-              try {
-                const data = JSON.parse(jsonStr);
-                // Check for timing data in the streaming response
-                if (data.timing?.response_type) {
-                  responseTypeRef.current = data.timing.response_type;
-                  console.log('📊 Response type from API timing:', data.timing.response_type,
-                            'is_cached:', data.timing.is_cached);
-                }
-                // Fallback: check root level for backward compatibility
-                else if (data.response_type) {
-                  responseTypeRef.current = data.response_type;
-                  console.log('📊 Response type from API root:', data.response_type);
-                }
-              } catch (e) {
-                // Ignore parse errors, continue with chunk parsing
-              }
-            }
-
-            fullText = parseStreamChunk(line, fullText, setMessages, assistantMessageId, sourcesRef);
+          if (done) {
+            // TextDecoder may flush a final partial UTF-8 sequence on EOF. The
+            // pending line is complete once the stream has ended.
+            if (pendingLine) processStreamLine(pendingLine);
+            console.log(`✓ Stream ended. Total chunks read: ${chunkCount}, final text length: ${fullText.length}`);
+            break;
           }
         }
       } finally {

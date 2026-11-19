@@ -89,11 +89,19 @@ The live request model in `api_server.py` includes:
 The API returns the standard OpenAI-compatible completion payload with `choices`, `usage`, `sources`, and `timing` metadata.
 
 In local mode, a fresh Ollama-backed generation forwards each Ollama delta as it
-arrives through the SSE stream. The route still accumulates the complete answer
-before applying grounding, retry, cache, and source metadata finalization, so
-cache hits, guardrail/scope responses, and clients without streaming support may
-produce one answer frame. Serverless `POST /chat` remains synchronous and does
-not use the local Ollama callback.
+arrives through the SSE stream. With `stream: true`, the API emits one
+OpenAI-shaped SSE data event per backend chunk in order, then a metadata trailer
+and `data: [STREAM_END]`. The route still accumulates the complete answer before
+applying grounding, retry, cache, and source metadata finalization, so cache
+hits, guardrail/scope responses, and clients without streaming support may
+produce one answer frame. The local React client buffers incomplete SSE lines
+when browser stream reads split an event.
+
+The serverless-local wrapper uses the same OpenAI-shaped SSE envelope, but its
+Bedrock `converse` call is synchronous, so it emits the complete answer as one
+answer chunk followed by metadata. Deployed AWS serverless chat is different:
+`POST /chat` remains synchronous JSON and the serverless client does not use the
+local SSE branch or Ollama callback.
 
 ## Endpoint reference
 
@@ -130,7 +138,9 @@ inspection and direct invocation.
 
 ## Local vs serverless behavior
 
-The chat request and streaming response format are shared, but cache APIs differ by mode. In local mode, the React client fetches the answered-question list from `/v1/cache/questions` and refreshes it after a response when caching is enabled. Selecting a local item may fetch its full cached answer from `/v1/cache/responses/{cache_id}`.
+The chat contracts differ by execution mode, while cache APIs also differ. In local mode, the React client fetches the answered-question list from `/v1/cache/questions` and refreshes it after a response when caching is enabled. Selecting a local item may fetch its full cached answer from `/v1/cache/responses/{cache_id}`. Fresh local Ollama answers use incremental OpenAI-shaped SSE; cache and safety responses may still be one frame.
+
+The serverless-local wrapper exposes the same `/v1/chat/completions` SSE envelope for GUI compatibility, but synchronous Bedrock generation produces one answer chunk followed by its metadata trailer. Deployed AWS serverless chat uses the authenticated `POST /chat` route instead, which returns synchronous JSON and is consumed by the client's serverless branch.
 
 Serverless mode exposes `GET /cache/questions` through the existing chat Lambda. API Gateway requires the Cognito authorizer before invoking the Lambda, and the route reads the production graph's `backends.vector_store` backend. It returns only bounded, deduplicated question metadata (`id` and `question`). When the cache index returns no records, it returns HTTP 200 with `{"questions": []}`. Backend failures return a sanitized HTTP 500. The browser never connects to OpenSearch directly. Selecting a cloud item submits its question through the authenticated `POST /chat` route, which performs the normal cache lookup and returns the answer through the existing chat response.
 

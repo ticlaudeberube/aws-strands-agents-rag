@@ -306,14 +306,16 @@ makes the client model-agnostic.
 
 ---
 
-## Known limitations (local only)
+## Known limitations (serverless-local)
 
-- **Streaming is single-chunk, not token-by-token.** The GUI sends
-  `stream: true`, but `BedrockClient.generate()` uses the synchronous Bedrock
-  `converse` API, so the serverless shim runs `shared_route` once and yields the
-  full answer as a single SSE chunk (followed by the sources trailer). The
-  answer and sources render correctly; you just won't see the incremental
-  typewriter effect. See TODO below for true streaming.
+- **Serverless-local streaming is single-chunk, not token-by-token.** The GUI
+  sends `stream: true` to the local wrapper, which preserves the OpenAI-shaped
+  SSE envelope. Bedrock `converse` is synchronous, so the wrapper yields one
+  complete answer chunk followed by the sources trailer. This differs from
+  Local Mode, where Ollama deltas are forwarded incrementally. Deployed AWS
+  serverless does not use this wrapper endpoint: authenticated `POST /chat`
+  remains synchronous JSON and the serverless client branch consumes that body
+  directly. See TODO below for true serverless token streaming.
 - **Web search is enabled** via `ENABLE_WEB_SEARCH_SUPPLEMENT=true` +
   `TAVILY_API_KEY` in `.env.serverless-local`. In serverless mode the key would
   normally come from Secrets Manager (`SECRETS_TAVILY_API_KEY`); we leave that
@@ -353,7 +355,7 @@ complete.
 |---|---|---|
 | Non-stream chat | `answer_question` | `shared_route` |
 | Non-stream, bypass cache | `answer_question_no_cache` | `shared_route` |
-| Streaming chat (default) | `stream_answer` | `shared_route` (single chunk) |
+| Streaming chat (default) | `stream_answer` | `shared_route` (single answer chunk) |
 | Streaming, bypass cache | `stream_answer_no_cache` | `shared_route` |
 | Force web search | `stream_answer_web_search_only` | Tavily + Bedrock |
 | Health status | `opensearch_healthy` / `redis_healthy` + `/health` override | local containers |

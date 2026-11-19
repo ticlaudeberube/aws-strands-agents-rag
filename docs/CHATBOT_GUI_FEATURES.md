@@ -60,10 +60,17 @@ the production semantic-cache index has no records.
 
 ### Message receiving
 
-- Assistant responses stream incrementally for fresh local Ollama generations.
-  Cache hits, guardrail/scope responses, and synchronous fallback clients may
-  still arrive as one chunk. Serverless chat keeps its existing synchronous
-  response contract.
+- Fresh local Ollama responses stream incrementally. The backend emits one
+  OpenAI-shaped SSE delta per generated chunk in order, followed by sources,
+  timing metadata, and the `[STREAM_END]` marker. The client buffers partial
+  SSE lines so browser `ReadableStream` read boundaries cannot drop or merge
+  chunks.
+- Cache hits, guardrail/scope responses, and other synchronous fallbacks may
+  still arrive as one answer chunk.
+- The serverless-local GUI wrapper keeps the SSE envelope for compatibility,
+  but synchronous Bedrock generation produces one complete answer chunk.
+  Deployed AWS serverless chat remains a synchronous authenticated `POST /chat`
+  JSON request; its client branch does not use local SSE parsing.
 - Loading states are shown during generation.
 - Auto-scroll keeps newer messages visible.
 - Error responses are displayed with visible error markers.

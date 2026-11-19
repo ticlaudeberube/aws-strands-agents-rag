@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-002",
+  "type": "test",
+  "description": "Prove the local SSE/API client-facing contract forwards multiple chunks and document the difference between local incremental SSE and unchanged serverless JSON/single-chunk behavior.",
+  "status": "completed",
+  "steps": [
+    "Add an API regression with a fake agent that emits multiple ordered chunks and assert OpenAI-shaped SSE deltas, final metadata, and [STREAM_END] remain valid.",
+    "Make only the smallest API or React SSE line-buffering change needed to preserve chunks split across ReadableStream reads; retain the local stream:true branch and the serverless JSON branch.",
+    "Update API_SERVER.md, CHATBOT_GUI_FEATURES.md, and SERVERLESS_LOCAL.md with accurate local, serverless-local, and AWS behavior, then run Python and any required React checks."
+  ],
+  "acceptance_criteria": [
+    "The API response contains every backend chunk in order before the existing end marker.",
+    "The client-facing delta, sources/timing metadata, and stream completion contract remain compatible.",
+    "Documentation states local Ollama is incrementally streamed over SSE and serverless Bedrock remains synchronous/single-chunk.",
+    "Existing serverless history tests and API route-selection tests continue to pass."
+  ],
+  "verification": [
+    "uv run pytest tests/unit/test_api/test_chat_streaming.py tests/unit/test_api/test_chat_history.py tests/unit/test_api/test_serverless_shim_history.py",
+    "uv run ruff check api_server.py tests/unit/test_api",
+    "uv run ruff format --check api_server.py tests/unit/test_api",
+    "If chatbots/react-chatbot/src/App.js changes: npm test -- --watchAll=false && npm run build"
+  ],
+  "blocked_reason": null,
+  "findings": "Added tests/unit/test_api/test_chat_streaming.py with a fake local agent emitting three ordered chunks; the API regression verifies OpenAI-shaped SSE deltas, sources/timing metadata, and [STREAM_END]. Updated the React local SSE reader to buffer partial lines across ReadableStream reads while retaining the stream:true local branch and synchronous serverless JSON branch. Updated API_SERVER.md, CHATBOT_GUI_FEATURES.md, and SERVERLESS_LOCAL.md to distinguish local incremental Ollama SSE, serverless-local single-answer SSE, and AWS synchronous POST /chat JSON. Verified: uv run pytest tests/unit/test_api/test_chat_streaming.py tests/unit/test_api/test_chat_history.py tests/unit/test_api/test_serverless_shim_history.py (12 passed); uv run ruff check api_server.py tests/unit/test_api (passed); uv run ruff format --check api_server.py tests/unit/test_api (7 files formatted); uv run mypy api_server.py tests/unit/test_api/test_chat_streaming.py (passed); npm test -- --watchAll=false (27 passed); npm run build (compiled successfully). No deployment or integration checks were run; serverless production code and client serverless branch remain unchanged."
+}

@@ -141,7 +141,7 @@ It remains the offline baseline for `scripts/eval_scope.py`. The graph nodes
 functions, but the runtime entry points call `shared_route` directly and do not
 execute those nodes.
 
-Calibration and the labeled sets are in [EVAL_LOCAL.md](EVAL_LOCAL.md#scope-classifier-comparison).
+Calibration and the labeled sets are in [EVAL_LOCAL.md](EVAL_RESULTS.md#scope-classifier-comparison).
 Changing `ANCHORS` or the model requires re-running that comparison.
 
 Pattern checks are heuristics, not comprehensive security analysis. They can miss
@@ -263,15 +263,21 @@ emitter (expected for local dev).
 The custom metrics above tell you *how often* a defense fired; OpenTelemetry
 tracing tells you *per invocation what happened*. The serverless Lambda package
 (`infrastructure/lambda/requirements-lambda.txt`) includes `strands-agents[otel]`
-and `aws-opentelemetry-distro`, and the compute module sets
-`AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument` on the chat Lambda (toggle:
-`enable_otel`, default on). With that, the ADOT wrapper auto-instruments Strands and
-emits invocation logs, per-tool-call traces (which tool ran, input/output,
-latency), and guardrail blocks to CloudWatch — no custom instrumentation code.
-This makes the Layer 4 security blocks and the `answer/grounding_retry` path
-directly observable in a trace, complementing the aggregate metrics. X-Ray
-active tracing (and the role's X-Ray write permission) is already enabled, so
-traces have a sink.
+and `aws-opentelemetry-distro`. Terraform sets
+`AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument` on the chat Lambda only when
+`enable_otel` is true. That setting requires a compatible ADOT Lambda layer that
+provides `/opt/otel-instrument`; the package dependency alone does not create
+that `/opt` path. The dev environment sets `enable_otel = false` until such a
+layer is attached. Staging and production retain the default `true` and must
+attach and verify the layer before using the wrapper. X-Ray active tracing is
+independent and remains enabled for both Lambda functions, so disabling the
+wrapper does not disable X-Ray traces.
+
+With a valid layer and wrapper, ADOT auto-instruments Strands and emits
+invocation logs, per-tool-call traces (which tool ran, input/output, latency),
+and guardrail blocks to CloudWatch — no custom instrumentation code. This makes
+the Layer 4 security blocks and the `answer/grounding_retry` path directly
+observable in a trace, complementing the aggregate metrics.
 
 **Dependency isolation (vs MLflow).** OpenTelemetry lives *only* in the
 serverless Lambda package — never in the base project deps or the `eval`

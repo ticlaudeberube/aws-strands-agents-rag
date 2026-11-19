@@ -4,8 +4,8 @@ This roadmap tracks follow-up work for PII handling, Bedrock Guardrails, and
 document chunking. It is an implementation checklist, not a claim that the
 system is compliant or that AWS behavior has been validated.
 
-Items 1, 5, 12, 18, 22, 23, 24, 25, and 36 were closed or reframed and their numbers are not reused. The
-other numbers stay the same because other docs cite them.
+Items 1, 5, 12, 18, 22, 23, 24, 25, 28, and 36 were closed or reframed. Their numbers are not reused.
+The other numbers stay the same because other docs cite them. This file lists open work only.
 
 Deployment detail and background are in [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md).
 
@@ -33,25 +33,18 @@ workloads continue to work.
 
 ## 3. Protect sensitive content in logs
 
-**Status:** Code change done; production verification open.
+**Status:** Open. The logging change is in the code. Production verification is not done.
 
-- Done: the topic and security checks, the web search, and the Q&A cache warning
-  log a length and a SHA-256 prefix (`src/tools/log_utils.py`) instead of question
-  text. A test (`tests/unit/test_tools/test_log_utils.py`) fails if a logger call
-  at INFO or higher interpolates question or query text.
-- Open: confirm that a production run writes no question or answer text to
-  CloudWatch. Record the result with the deployment.
-- Open: review encryption (including customer-managed KMS keys where required),
-  least-privilege access, retention, and deletion or export policies for logs
-  that may hold sensitive content. Keep Guardrail traces disabled outside
-  controlled debugging, and never log full Guardrail or API responses by default.
+- The topic and security checks, the web search, and the Q&A cache warning log a length and a SHA-256 prefix (`src/tools/log_utils.py`) instead of question text. `tests/unit/test_tools/test_log_utils.py` fails if a logger call at INFO or higher interpolates question or query text.
+- Confirm that a production run writes no question or answer text to CloudWatch. Record the result with the deployment.
+- Review encryption (including customer-managed KMS keys where required), least-privilege access, retention, and deletion or export policies for logs that may hold sensitive content. Keep Guardrail traces disabled outside controlled debugging, and never log full Guardrail or API responses by default.
 
 **Acceptance:** A production run shows no question or answer text in CloudWatch
 logs. Owners confirm encryption, access controls, and retention.
 
 ## 4. Validate Guardrails in AWS
 
-**Status:** Pending non-production deployment and AWS access.
+**Status:** Open. Validate against the deployed stack.
 
 - Run `terraform plan` for a non-production stage and review the changes: the
   denied topic is removed, so the guardrail updates in place and the version
@@ -114,67 +107,39 @@ that chunks remain within the model's limit.
 
 ## 8. Complete Cognito sign-in for the browser client
 
-**Status:** Implemented in Terraform and the React client; live AWS sign-in
-validation remains pending a non-production deployment.
+**Status:** Implemented in Terraform and the React client. Live sign-in validation is open.
 
-The implementation and deployment instructions are in place. Remaining work
-requires a non-production AWS deployment:
+Remaining work against the deployed stack:
 
 - [ ] Review and apply the Terraform plan; confirm the Cognito domain, public
   app-client OAuth settings, and deployed frontend callback/sign-out URL.
 - [ ] Build and deploy the React frontend, then verify hosted sign-in/sign-up
   completes the OAuth callback and the UI reflects signed-in state.
-- [ ] Verify `POST /chat` succeeds with a valid access token and API Gateway
+- [ ] Verify `POST /chat` succeeds with a valid ID token and API Gateway
   rejects missing, invalid, and expired JWTs before invoking Lambda.
 - [ ] Verify token refresh/re-authentication and sign-out behavior against the
   deployed user pool and app client.
 
 **Acceptance:** An unauthenticated browser can sign in through Cognito and
-complete the hosted-login OAuth callback; the client sends a valid access token
+complete the hosted-login OAuth callback; the client sends a valid ID token
 to `POST /chat`; missing or invalid tokens are rejected by API Gateway; expired
 sessions refresh or return the user to sign-in; sign-out clears the session;
 local development remains unauthenticated and has no Cognito sign-in controls.
 
 ## 9. Context engineering
 
-**Status:** Implemented for the local API, the CLI, and the shared serverless
-route. Live serverless behavior is not validated; it waits on item 8.
+**Status:** Implemented for the local API, the CLI, and the shared serverless route. Live serverless and React UI checks are open. The live serverless check waits on item 8.
 
-- A follow-up such as "What can I do with it?" after "What is a vector database?"
-  is answered in context, not refused as off topic.
-- Retrieval embeds the most recent `FOLLOWUP_USER_TURNS` user questions joined to the current one. Every cache
-  layer is skipped for follow-ups.
+- A follow-up such as "What can I do with it?" after "What is a vector database?" is answered in context, not refused as off topic.
+- Retrieval embeds the most recent `FOLLOWUP_USER_TURNS` user questions joined to the current one. The code default is 3, and `.env` and `.env.serverless-local` set 10. Every cache layer is skipped for follow-ups.
 - Generation sees a transcript of recent turns in both modes.
-- The local API forwards prior `messages` turns, the CLI keeps its own turns, and
-  serverless reads DynamoDB session history. All three feed the same shared route
-  (`src/agents/rag_routing.py`), with helpers in `src/agents/history.py`.
-- Eval: `eval/followup_pairs.jsonl` and `scripts/eval_followup.py`. Baseline in
-  [EVAL_LOCAL.md](EVAL_LOCAL.md#follow-up-retrieval-scriptseval_followuppy).
+- The local API forwards prior `messages` turns, the CLI keeps its own turns, and serverless reads DynamoDB session history. All three feed the shared route (`src/agents/rag_routing.py`), with helpers in `src/agents/history.py`.
+- Eval: `eval/followup_pairs.jsonl` and `scripts/eval_followup.py`. Baseline in [EVAL_RESULTS.md](EVAL_RESULTS.md#follow-up-retrieval-baseline).
+- Known miss: `sw-01` ("What is HNSW?" after "What is Milvus?") fails in both modes. The join does not cause it, and the baseline raw query also misses.
+- Re-run the React UI follow-up check. The streaming fix for `stream: true` is in `api_server.py`, with regression tests.
+- Run the live serverless check on the deployed stack (item 32).
 
-**Acceptance results:**
-
-- Unit tests (406 at the time of this change) cover the history helpers, the routing cache skip and
-  joined retrieval, facade and endpoint forwarding, the serverless handler and
-  shim, and the CLI turn helper.
-- Retrieval eval (local Ollama and OpenSearch, top 5): follow-up hit rate went
-  from 41.67% raw to 100% joined over 12 cases. Topic-switch hit rate stayed at
-  83.33% in both modes over 6 cases. The join is kept.
-- Live integration test (`tests/integration/test_followup_conversation.py`)
-  passes: a two-turn request to the local API returns an in-scope answer.
-- Live CLI check: a piped two-question session answers the follow-up from the
-  knowledge base and stays on the vector database topic.
-- React UI: the first browser run failed. The streaming branch of
-  `/v1/chat/completions` (`stream: true`, used by the UI) did not pass history, so
-  "What is it used for?" was rejected as off topic. Fixed in `api_server.py`, with
-  regression tests for the stream flag. Re-run the UI check after the fix.
-- Known miss: `sw-01` ("What is HNSW?" after "What is Milvus?") fails in both
-  modes. The join does not cause it; the baseline raw query also misses.
-- Follow-up history depth: `FOLLOWUP_USER_TURNS` sets how many recent user
-  questions the router joins. Code default 3; local `.env` and
-  `.env.serverless-local` set 10, which measured 6 of 6 on long-history cases
-  against 2 of 6 at 3. A model-based condenser was removed: on the 26-case eval
-  neither prompt version beat the join without a regression. Results and the
-  decision are in [EVAL_LOCAL.md](EVAL_LOCAL.md#multi-hop-condenser-evaluation).
+**Acceptance:** Local, CLI, React UI, and deployed runs answer the follow-up cases in `eval/followup_pairs.jsonl`. `sw-01` is either fixed or recorded as a known miss in [EVAL_LOCAL.md](EVAL_LOCAL.md).
 
 ## 10. Strengthen the local eval loop
 **Status:** Not implemented. The LLM judge was removed. It was slow, used a weak
@@ -198,20 +163,13 @@ below the documented floor, and passes on the current baseline.
 
 ## 11. Alert on Guardrail blocks
 
-**Status:** Alarm added in Terraform; not yet verified in AWS. Dashboard widget not
-added.
+**Status:** Alarm in Terraform (`modules/observability`); not yet verified in AWS. Dashboard widget not added.
 
-- Done: `aws_cloudwatch_metric_alarm.guardrail_blocked` in
-  `infrastructure/terraform/modules/observability` alarms on
-  `answer/guardrail_blocked` (Sum over 5 minutes, threshold
-  `guardrail_block_alarm_threshold`, default 5).
-- Open: set the threshold from the block rate seen during item 4 validation.
-- Open: add a dashboard widget that shows the block rate next to
-  `answer/low_grounding`.
-- Open: confirm after deployment that the alarm fires on a forced block.
-- Later: break out blocks by policy type if the rate is high enough to need
-  tuning (requires logging the intervening policy from the `ApplyGuardrail`
-  response).
+- The alarm `aws_cloudwatch_metric_alarm.guardrail_blocked` alarms on `answer/guardrail_blocked` (Sum over 5 minutes, threshold `guardrail_block_alarm_threshold`, default 5).
+- Set the threshold from the block rate seen during item 4 validation.
+- Add a dashboard widget that shows the block rate next to `answer/low_grounding`.
+- Confirm after deployment that the alarm fires on a forced block.
+- Later: break out blocks by policy type if the rate is high enough to need tuning. That requires logging the intervening policy from the `ApplyGuardrail` response.
 
 **Acceptance:** A sustained rise in `answer/guardrail_blocked` raises an alarm,
 and the dashboard shows the block rate next to `answer/low_grounding`.
@@ -260,21 +218,13 @@ contain `hack` or `disregard` as part of another word are not blocked.
 **Status:** Default is `llama3.2:1b`, read from `OLLAMA_MODEL`. The latest clean
 benchmark favors `llama3.2:3b` on pass rate, at about 1.8 times the latency.
 
-Clean runs (`clean-eval` experiment, procedure in [EVAL_LOCAL.md](EVAL_LOCAL.md)),
-22 questions each:
-
-| Model | Pass rate | Failures | Caveat rate | Grounding | Latency |
-|---|---|---|---|---|---|
-| `llama3.2:3b` | 0.955 | 1 (`competitor-003`) | 0.091 | 0.262 | 23.6 s |
-| `llama3.2:1b` | 0.909 | 2 | 0.136 | 0.237 | 13.4 s |
-
-One run per model. The gap is about one question, which is within run-to-run noise.
+Measured runs: [EVAL_RESULTS.md](EVAL_RESULTS.md#answer-quality-runs). The gap is about one question.
 
 Still open:
 - Decide the default: `llama3.2:3b` for pass rate, or `llama3.2:1b` for latency.
   Run each model again to measure the noise.
 - The model-based query condenser was removed. On the 26-case eval it did not beat
-  the join baseline. See [EVAL_LOCAL.md](EVAL_LOCAL.md#multi-hop-condenser-evaluation). The per-node
+  the join baseline. See [EVAL_RESULTS.md](EVAL_RESULTS.md#multi-hop-condenser-evaluation). The per-node
   presets in `src/agents/node_config.py` no longer carry a model field, because no
   call path read it.
 - Keep the model choice in settings, so local and serverless can differ.
@@ -322,73 +272,35 @@ start time, are written to [EVAL_LOCAL.md](EVAL_LOCAL.md) or the deployment docs
 
 ## 20. Alert on scope-gate failures
 
-**Status:** Metric and alarm added; not yet verified in AWS.
+**Status:** Alarm in Terraform (`modules/observability`); not yet verified in AWS.
 
-- Done: when the scope gate's embedding call fails, `ScopeGate.allows` emits
-  `scope/embedding_error` (`src/agents/guardrails.py`). The router passes the
-  emitter through `_in_scope` (`src/agents/rag_routing.py`). Tests:
-  `tests/unit/test_agents/test_scope_embedding_metric.py`.
-- Done: `aws_cloudwatch_metric_alarm.scope_embedding_error` in
-  `infrastructure/terraform/modules/observability` alarms when the Sum is at least
-  `scope_error_alarm_threshold` (default 1) in 5 minutes.
-- Open: confirm after deployment that a forced embedding failure raises the alarm.
+- The scope gate emits `scope/embedding_error` when its embedding call fails (`src/agents/guardrails.py`, passed through `_in_scope` in `src/agents/rag_routing.py`). The alarm fires when the Sum is at least `scope_error_alarm_threshold` (default 1) in 5 minutes.
+- Confirm after deployment that a forced embedding failure raises the alarm.
 
 **Acceptance:** A forced embedding failure raises the alarm.
 
 ## 21. Evaluate a fitted PCA projection (candidate)
 
-**Status:** Candidate, not adopted. The evaluation scripts and the fitted matrix
-were removed from the repo. The raw Titan vectors remain in `data/pca/`
-(gitignored, 4.9 MB, including `titan_raw_chunks.npz`), so the evaluation can be
-rebuilt without re-calling Bedrock for the chunks.
+**Status:** Candidate, not adopted. The fit and evaluation scripts were removed. The raw Titan vectors remain in `data/pca/` (gitignored), so the evaluation can be rebuilt without calling Bedrock again for the chunks.
 
-The serverless projection is a random orthogonal matrix. A matrix fitted by
-SVD on the corpus (the top 768 right singular vectors of 636 Titan chunk vectors
-from `document_loaders/milvus_docs/en`) measured as follows:
+Measurements are in [EVAL_RESULTS.md](EVAL_RESULTS.md#item-21-fitted-pca-projection).
 
-- Neighbour recall@10 against full 1536-dim cosine, on held-out chunks: random
-  0.918 and 0.921; fitted PCA 0.994 and 0.996. The two splits were a random chunk
-  split (159 queries) and a split by source document (152 chunks, 56 files).
-- Retrieval recall@5 over 8 in-scope questions, in a local test index: random
-  0.875, fitted PCA 1.000. The sample is small.
-- Scope gate accuracy at threshold 0.35 over 76 labeled questions: random 0.868,
-  fitted PCA 0.855, a difference of one question out of 76. The best accuracy for either projection was 0.934, at thresholds 0.24 (random) and
-  0.25 (PCA).
-
-The fitted matrix has rank 635 on 636 chunks. The earlier held-out fit reached
-rank 476 and left 292 of 768 output columns as random completion. A larger corpus
-would give the fit a fuller basis.
-
-**Why it is not in use:** The fitted projection improved retrieval recall, but the
-gain was measured on a small sample of 8 questions. The scope gate, the
-production control for out-of-scope queries, did not improve (0.855 against 0.868).
-Adopting the fit changes every stored vector and forces a full re-index. The fit
-also depends on the corpus, so each document change would require a refit and
-another re-index. The random projection already meets the current scope-gate
-calibration, so the gain did not justify that cost. Revisit when the evaluation
-shows a clear improvement on the scope gate, or when the corpus grows enough to
-make the fit stable.
+**Why it is not in use:** The scope gate is the production control for out-of-scope queries, and it did not improve. Adopting the fit changes every stored vector and forces a full re-index. Each document change would also need a refit and another re-index. Revisit when the scope gate shows a clear gain, or when the corpus is large enough for a stable fit.
 
 **Adopting it requires:**
-- Re-indexing every document in `rag-kb` and `rag-cache`, because every stored
-  vector changes.
-- Loading the same matrix file in local and serverless through
-  `BEDROCK_PCA_MATRIX_URI`, and bundling it in the Lambda package.
-- Refitting and re-indexing whenever the corpus changes, since the fit depends on
-  the documents.
-- Re-running the scope-gate evaluation (`eval/scope_labels.jsonl` and
-  `eval/scope_heldout.jsonl`) and updating the serverless threshold in
-  `Settings.resolved_scope_threshold` if the best value moves.
+- Re-indexing every document in `rag-kb` and `rag-cache`, because every stored vector changes.
+- Loading the same matrix file in local and serverless through `BEDROCK_PCA_MATRIX_URI`, and bundling it in the Lambda package.
+- Refitting and re-indexing whenever the corpus changes.
+- Re-running the scope-gate evaluation (`eval/scope_labels.jsonl` and `eval/scope_heldout.jsonl`). Update the serverless threshold in `Settings.resolved_scope_threshold` if the best value moves.
+
+**Open actions:**
+- Rewrite the evaluation harness, because the fit and evaluation scripts were deleted.
+- Delete the leftover local test indexes with `curl -X DELETE localhost:9200/rag-kb-ctl-rand,rag-kb-ctl-pca` if they exist.
 
 **Acceptance:** Scope gate accuracy and retrieval recall on the labeled sets are
 at least as good as the random projection, measured with the same harness on the
 same chunks, before any production index is rebuilt. The Titan rows in
 [EVAL_LOCAL.md](EVAL_LOCAL.md) match the matrix in use.
-
-**Note:** The fit and evaluation scripts were deleted, so the harness must be
-rewritten before this candidate can be measured again. Drop the leftover local test
-indexes with `curl -X DELETE localhost:9200/rag-kb-ctl-rand,rag-kb-ctl-pca` if
-they still exist.
 
 ## 26. Option: make retrieval a Strands tool
 
@@ -412,29 +324,19 @@ they still exist.
   without that confirmation.
 - Compare trace output and test coverage against the current graph.
 
-## 28. Apply the `dev` stack
+## 29. Complete post-apply setup for the deployed stack
 
-**Status:** Open. Nothing is deployed.
+**Status:** Open.
 
-- Enable the Nova model for the deploying account (`amazon.nova-lite-v1:0`). Confirm access before apply.
-- Wire the CI-built `lambda-package` artifact into the apply: pass `lambda_package_path` and `lambda_source_code_hash` (see `docs/DEPLOYMENT.md` step 4).
-- Run `init` with the per-stage key, then `plan` and `apply` for `dev` (`docs/DEPLOYMENT.md` step 5).
-
-**Acceptance:** The `dev` stack applies, and the outputs list matches `docs/DEPLOYMENT.md` step 5.
-
-## 29. Complete post-apply setup for the `dev` stack
-
-**Status:** Open. Depends on item 28.
-
-- Populate the Tavily and Redis secrets in Secrets Manager. Terraform creates them empty.
+- Store the Tavily API key in `strands-rag-dev/tavily-api-key`. Terraform creates the secret empty. Do not populate `strands-rag-dev/redis-credentials`. The Redis cluster has AUTH disabled, and the Lambda does not read that secret.
 - Confirm that the OpenSearch Serverless data-access policy maps the Lambda execution role. Otherwise retrieval and indexing return 403.
-- Upload source documents to the `documents/` prefix so the indexing Lambda builds `rag-kb` and `rag-cache`.
+- Upload source documents to the `documents/` prefix. The indexing Lambda builds `rag-kb`. Prime `rag-cache` separately through the gated procedure in [OPERATIONS.md](OPERATIONS.md#6e-cloud-cache-priming-preflight-and-approval-gate).
 
 **Acceptance:** A test question returns a grounded answer with sources from the deployed stack.
 
 ## 30. Raise the Terraform version floor
 
-**Status:** Open. Local Terraform is 1.5.7, so the floor is relaxed for now.
+**Status:** Open. The declared floor is `>= 1.5.0`; the validation target is Terraform 1.17.2.
 
 - Set `required_version = ">= 1.6.0"` in `infrastructure/terraform/versions.tf` once CI and prod run Terraform 1.6 or later.
 - Update the `versions.tf` comment that explains the relaxed floor.
@@ -453,7 +355,7 @@ they still exist.
 
 ## 32. Run the frontend adapter against a deployed API
 
-**Status:** Open. Depends on item 28.
+**Status:** Open.
 
 - Run the React app against the deployed API Gateway and Lambda, and check sign-in, a chat turn, and a follow-up question.
 
@@ -478,13 +380,7 @@ they still exist.
 ## 37. Remaining follow-up scope leaks
 
 **Status:** Open, reduced. The follow-up floor and the refused-turn filter are in place.
-Held-out set: 60 questions, of which 28 are in scope and 32 out of scope. Recorded numbers:
-
-- Local (floor 0.40, nomic): held-out leaks 9 of 32 before the floor, 3 of 32 after.
-  In-scope blocked: 0 of 28. Remaining: `h-leak-out-006`, `h2-fu-out-002`, `h2-fu-out-005`.
-- Serverless (floor 0.18, Titan PCA): held-out leaks 7 of 32 before the floor, 1 of 32
-  after. In-scope blocked: 2 of 28 (`h-fu-in-001`, `h2-in-005`). Remaining: `h2-fu-out-005`.
-  A floor of 0.25 removes that leak but blocks one more in-scope question.
+Measured leaks and remaining cases: [EVAL_RESULTS.md](EVAL_RESULTS.md#item-37-follow-up-scope-leaks).
 - Refused turns are no longer stored or reused as history (serverless persist, local
   history filter), so an off-topic turn cannot be joined to a later follow-up.
 - The sets have one prior turn per follow-up. Production joins up to `FOLLOWUP_USER_TURNS`
@@ -518,13 +414,9 @@ not trigger either.
 answer is refused when the raw question scores below the floor (0.40 local). Joined with the
 earlier turn it scores about 0.41 to 0.45, below the 0.50 threshold.
 
-- Measured on `eval/scope_continuation.jsonl` (10 cases): 3 of 6 in-scope continuations are
-  blocked. All 4 off-topic continuations are blocked, which is correct. The known misses are
-  listed in `tests/eval/test_scope_floor.py` as strict xfails.
+- Measurements: [EVAL_RESULTS.md](EVAL_RESULTS.md#item-39-continuations-blocked-by-the-standalone-floor). The known misses are listed in `tests/eval/test_scope_floor.py` as strict xfails.
 - Tried and rejected: word lists of continuation words (hand-picked, fail on new phrasing) and
-  the cosine between the new question and the prior turn. The cosine does not separate them:
-  in-scope continuations score 0.36 to 0.49, off-topic follow-ups with the same wording score
-  0.35 to 0.42.
+  the cosine between the new question and the prior turn. The cosine does not separate them (figures in EVAL_RESULTS).
 - Options: (a) accept a follow-up whose joined score passes and whose topic matches the
   accepted topic lexicon (item 40); (b) rely on the joined check and post-generation
   grounding for continuations, and test how many off-topic answers that lets through; (c) a
@@ -549,7 +441,38 @@ the data.
 note that the KB has no Pinecone sources (or web search, if item 38 chooses it). The lexicon is
 generated by a script and reviewed in the diff, not edited by hand in the code.
 
-## Operational notes
+## 41. Clear cloud cache metadata across auth sessions
+
+**Status:** Not implemented; follow-up from the cloud RAG review.
+
+- Clear the authenticated cloud cache-question list and related error state on sign-out.
+- Close or hide the cache drawer when the session ends.
+- Cancel or invalidate an in-flight cache request so a response from the previous session cannot repopulate the list.
+- Add a browser regression test that signs out and verifies the previous user's cache metadata is no longer rendered.
+
+**Acceptance:** Cache-question metadata fetched for one authenticated session is not visible after sign-out or to a later session in the same browser instance.
+
+## 42. Bind indexing recovery to the deployment region
+
+**Status:** Not implemented; follow-up from the cloud RAG review.
+
+- Restrict write-mode indexing recovery to the required `us-east-1` deployment region, or include the region in the approval identity and validate it against the selected resources.
+- Keep dry-run recovery available for inspection without changing AWS resources.
+- Test that a valid stage approval cannot authorize a write against another region.
+
+**Acceptance:** A recovery write for `dev`, `staging`, or `prod` can target only the approved stage resources in `us-east-1`; non-`us-east-1` targets are rejected before any write.
+
+## 43. Review temporary AOSS network access
+
+**Status:** Open. The collection policy sets `AllowFromPublic = true` (`infrastructure/terraform/modules/data/main.tf`). Its `SourceVPCEs` entry comes from `aoss_source_vpce_id`, which may not match the Terraform-managed endpoint.
+
+- Confirm which VPCE should serve the deployed Lambda traffic, and reconcile it with the Terraform-managed endpoint.
+- Replace `AllowFromPublic = true` with the final least-privilege network policy after the endpoint is confirmed.
+- Verify the final network policy, collection ID ARN, and cache-prime data and IAM permissions in a read-only plan before deployment.
+
+**Acceptance:** The AOSS network policy permits only the intended private path, the VPCE discrepancy is resolved, and the final collection-ID-scoped `aoss:APIAccessAll` and cache-prime permissions are verified.
+
+## Background for open items
 
 - Bedrock Guardrails protect configured runtime paths; they do not automatically
   sanitize stored documents, embeddings, caches, or logs.

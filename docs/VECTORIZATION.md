@@ -95,11 +95,13 @@ Classic OpenSearch Serverless `VECTORSEARCH` collections reject caller-supplied
 explicit document IDs. The cloud indexing path therefore lets AOSS generate the
 physical ID and stores a stable logical `chunk_key` in metadata, with the
 DynamoDB chunk manifest used to make retries idempotent. Local OpenSearch keeps
-its explicit-ID upsert behavior. Zero or partial chunk results remain retryable;
-recovery is approval-gated and must begin with an analytics export plus
-read-only VPC-connected mapping/count checks. Use the bounded dry-run and
-stage-bound `--write --approve REDRIVE_INDEXING:<stage>` procedure in
-[DEPLOYMENT.md](DEPLOYMENT.md#6f-indexing-recovery-preflight-and-approval-gate),
+its explicit-ID upsert behavior. Cloud KB and cache writes omit the local
+`refresh=True` request because Classic AOSS rejects that refresh policy; they
+rely on the service's normal refresh behavior instead. Zero or partial chunk
+results remain retryable; recovery is approval-gated and must begin with an
+analytics export plus read-only VPC-connected mapping/count checks. Use the
+bounded dry-run and stage-bound `--write --approve REDRIVE_INDEXING:<stage>`
+procedure described in [OPERATIONS.md](OPERATIONS.md#6f-indexing-recovery-preflight-and-approval-gate),
 and do not treat a cache-question response or an unverified count as proof that
 production indexing succeeded.
 
@@ -162,7 +164,7 @@ uses Ollama/nomic vectors and plain HTTP for local OpenSearch. Local vectors are
 not compatible with the cloud cache even though both indexes are 768-dimensional.
 Do not change that local loader to support private AOSS; use the packaged Titan
 path for cloud priming. See the dry-run and `PRIME_CACHE:dev` approval command
-in [DEPLOYMENT.md](DEPLOYMENT.md#6e-cloud-cache-priming-preflight-and-approval-gate).
+in [OPERATIONS.md](OPERATIONS.md#6e-cloud-cache-priming-preflight-and-approval-gate).
 
 
 ## 3. Why the production S3 path exists

@@ -31,7 +31,7 @@ The router builds one standalone search text from the most recent
 text drives the scope check, embedding, and KB search. Follow-ups skip every cache
 layer. Generation sees a transcript of recent turns. A condenser that rewrites
 the follow-up with a model was removed: it did not beat the join on the eval (see
-[EVAL_LOCAL.md](EVAL_LOCAL.md#multi-hop-condenser-evaluation)). The difference
+[EVAL_LOCAL.md](EVAL_RESULTS.md#multi-hop-condenser-evaluation)). The difference
 between modes is the backend wiring, not the agent logic itself.
 The graph uses a vector-store role rather than requiring one vendor's product.
 OpenSearch is the vector engine in both modes — a local OpenSearch container for
@@ -90,7 +90,7 @@ Local mode is the default path for development and debugging.
 
 ## AWS (cloud) mode
 
-AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the deployed `dev` stack in `us-east-1`. The standard AWS-style diagram below is an AWS MCP read-only snapshot of observed resources, with the repository-defined local boundaries shown separately. It is not a deployment procedure; see [DEPLOYMENT.md](DEPLOYMENT.md) for deployment operations and [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md) for known gaps.
+AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the stack deployed to `us-east-1` using Terraform automation (https://d2coghxlhdlkyr.cloudfront.net/). The standard AWS-style diagram below is an AWS MCP read-only snapshot of observed resources, with the repository-defined local boundaries shown separately. It is not a deployment procedure; see [DEPLOYMENT.md](DEPLOYMENT.md) for deployment operations and [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md) for known gaps.
 
 - Regional API Gateway REST API, with Cognito user-pool authorization for chat requests
 - VPC-attached chat and document-indexing Lambda functions
@@ -101,75 +101,34 @@ AWS (cloud) mode uses `DEPLOYMENT_MODE=serverless` against the deployed `dev` st
 
 ### AWS architecture diagram
 
-The primary diagram is a high-level presentation view of the AWS deployment. It shows the browser request path and the core RAG flow through the major AWS services without resource IDs, endpoint details, alarms, secrets, tables, local-mode internals, or evidence annotations.
-
-The editable source is [Graphviz DOT](assets/aws-architecture/strands-rag-aws-architecture.dot). The rendered display artifact is available as [SVG](assets/aws-architecture/strands-rag-aws-architecture.svg) and [PNG](assets/aws-architecture/strands-rag-aws-architecture.png).
-
-The service symbols are bundled from the [official AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) set. The DOT source references bundled PNG renders so Graphviz can reproduce the diagram locally; the original SVG icon assets remain in `assets/aws-architecture/icons/` for inspection and reuse.
-
 ![High-level AWS architecture diagram](assets/aws-architecture/strands-rag-aws-architecture.svg)
 
-For implementation and deployment evidence only, the [detailed Graphviz source](assets/aws-architecture/strands-rag-aws-architecture-detailed.dot), [detailed SVG](assets/aws-architecture/strands-rag-aws-architecture-detailed.svg), and [detailed PNG](assets/aws-architecture/strands-rag-aws-architecture-detailed.png) preserve the earlier resource-level view. The detailed artifacts are reference material, not the primary presentation diagram.
-
-### Detailed deployment reference
-
-The detailed reference distinguishes observed deployed resources from local-only components and from Terraform-intended or unconfirmed relationships. The deployed inventory is the `dev` environment in `us-east-1`, inspected read-only through the connected AWS MCP server. Repository evidence comes from the Terraform modules and the shared graph implementation. The detailed reference does not claim that the logical `rag-kb` or `rag-cache` indexes contain data.
-
-The deployed dev/cloud path is Browser → CloudFront and private S3 frontend → Cognito managed login → regional API Gateway REST API → chat Lambda → shared topic/security/RAG graph → Bedrock, OpenSearch Serverless, Redis, DynamoDB, Secrets Manager, and observability. S3 `documents/` object creation invokes the indexing Lambda. The deployed cache-prime Lambda is shown as an operator-only path. AgentCore, a diagnostic or repair Lambda, SNS alarm actions, NAT, and an internet gateway are not shown as deployed components because the inspection did not find them.
-
-The live inspection left one relationship unresolved. The AOSS network policy returned `AllowFromPublic=true` and a source VPC endpoint that differs from the active managed endpoint, so the detailed reference does not label AOSS access as confirmed private-only. The `strands-rag-dev-waf` Web ACL is confirmed on the API Gateway `default` stage; CloudFront has no WebACL ID, so WAF is not associated with CloudFront.
-
-The REST API's `/health` route is a public mock integration and does not invoke Lambda. The observed `default` stage also exposes Cognito-authorized `/chat`, `GET /cache/questions` (both proxying to the chat Lambda), and CORS `OPTIONS` routes. CloudFront distribution `E396PGKL9XA204` reads the private S3 bucket through SigV4 Origin Access Control for the `frontend/` prefix; S3 object creation under `documents/` invokes the indexing Lambda. Lambda traffic to Bedrock, OpenSearch Serverless, Secrets Manager, S3, and DynamoDB uses the observed VPC endpoints. Redis is reached inside the VPC. The detailed reference leaves AOSS private-only access explicitly unconfirmed because live state does not match the Terraform-intended relationship. It shows the confirmed API Gateway `default` stage WAF association separately from CloudFront, which has no WebACL association.
-
-The dev-only cache-prime Lambda is shown as an operator-only path and is not connected to API Gateway. The source package also contains an `agentcore_handler`, but AgentCore is not deployed; Terraform deploys Lambda directly. The frontend has no username/password form: an unauthenticated browser session redirects to Cognito managed login and returns to the registered frontend callback. Sign-up is invite-only. See [AUTHENTICATION.md](AUTHENTICATION.md) for the sign-in flow, user management, and token handling. Local development bypasses AWS authentication.
-
-The synchronous cloud chat path records sanitized numeric timings for validation,
-DynamoDB history and persistence, graph/RAG routing, and the available Bedrock,
-Guardrail, Redis, and OpenSearch calls. Session persistence uses bounded
-DynamoDB connect/read timeouts and total attempts. The handler checks Lambda's
-remaining time before starting a write and fails open when the reserve is too
-small or a write times out, preserving the computed response. CloudWatch
-receives stage duration and stage-error metrics through EMF logging; direct
-CloudWatch metric API publishing stays off the request critical path. Logs
-contain no question text, answers, retrieved text, tokens, cookies, credentials,
-or authorization values. The REST API Gateway integration limit is 29,000 ms,
-independent of the Lambda timeout, so this persistence guard does not remove the
-API Gateway synchronous ceiling. The browser contract remains synchronous while
-normal cloud p95/p99 measurements are collected. A 202/status-polling queue is a
-separately approved future migration, not an automatic timeout fix. Existing
-evidence is deployment history and local validation unless a qualified
-CloudWatch/X-Ray measurement says otherwise.
-
-
-Both AWS Lambda functions use active X-Ray tracing, which does not depend on
-ADOT. The Terraform `enable_otel` setting separately controls the chat Lambda's
-`AWS_LAMBDA_EXEC_WRAPPER` variable. The wrapper may be enabled only after a
-compatible ADOT Lambda layer is attached and verified to provide
-`/opt/otel-instrument`; adding `aws-opentelemetry-distro` to the ZIP does not
-create that `/opt` path. The dev stage sets `enable_otel = false` because the
-deployed dev functions have no such layer. The chat and indexing functions
-therefore start without the wrapper in dev while both retain X-Ray Active
-tracing. Staging and production keep the existing default of `true` and need
-the compatible layer before deployment.
+The diagram shows the browser request path and the core RAG flow across the main AWS services.
+It omits resource IDs, endpoints, alarms, secrets, and tables. Source:
+[Graphviz DOT](assets/aws-architecture/strands-rag-aws-architecture.dot). Resource-level detail is in
+[DETAILED_DEPLOYMENT_REFERENCE.md](DETAILED_DEPLOYMENT_REFERENCE.md).
 
 ### Bedrock Guardrails
 
-The Terraform stack creates a versioned Bedrock Guardrail and injects its ID
-and version into the Lambda environment. When serverless mode has both values,
-the router calls `ApplyGuardrail` on the input and again on the generated
-answer (the question as `query`, the answer as `guard_content`, retrieved chunks
-as `grounding_source`). Converse requests carry no `guardrailConfig`, so each
-check runs once. A blocked answer returns a `guardrail` tier result with no
-retry and no cache write; API errors are not silently ignored.
+The Terraform stack creates a versioned Bedrock Guardrail and injects its ID and version into the
+Lambda environment. The topics below apply to serverless mode. Local mode does not call Bedrock
+Guardrails.
 
-The current Terraform policy includes prompt-attack, hate/misconduct, PII, and
-contextual grounding/relevance filters. Topic scope is enforced by the
-in-code scope gate, not by a Bedrock denied topic. Email addresses are
-anonymized; configured US and Canadian identifiers are blocked. The grounding
-and relevance thresholds default to `0.7`. Trace is disabled by default.
-Local mode does not call Bedrock Guardrails. See
-[docs/GETTING_STARTED.md](GETTING_STARTED.md#bedrock-guardrails-serverless) for
-the full policy and sensitive-data notes.
+- **Runtime checks:** when both the ID and version are set, the router calls `ApplyGuardrail` on
+  the input and on the generated answer. Converse requests carry no `guardrailConfig`, so each
+  check runs once.
+- **Blocked answers:** a blocked answer returns a `guardrail` tier result, with no retry and no
+  cache write. API errors are not ignored.
+- **Content filters:** prompt attack (input, strength HIGH), hate and misconduct (input and output,
+  strength MEDIUM).
+- **PII:** email addresses are anonymized. US Social Security numbers, Canadian Social Insurance
+  numbers, and Canadian health numbers are blocked.
+- **Grounding and relevance:** contextual checks compare the answer with the retrieved chunks. Both
+  thresholds default to `0.7`.
+- **Topic scope:** enforced by the in-code scope gate, not by a Bedrock denied topic.
+- **Tracing:** the application does not request guardrail traces.
+- **Policy notes:** [GETTING_STARTED.md](GETTING_STARTED.md#bedrock-guardrails-serverless) covers
+  the full policy and sensitive-data handling.
 
 ## Mode selection
 
@@ -195,14 +154,5 @@ This is the actual source of truth in the current project. There is no supported
 
 ## Practical guidance
 
-Use local mode when:
-- you are developing locally
-- you want Ollama with a local OpenSearch vector DB
-- you need offline or quick demos
-
-Use the serverless code path (AWS (cloud) or serverless-local) when:
-- you are deploying to AWS
-- you want Bedrock/OpenSearch managed infrastructure
-- you need the deployed dev/cloud stack or an approved staging/production deployment
-
-See [docs/GETTING_STARTED.md](GETTING_STARTED.md) and [docs/API_SERVER.md](API_SERVER.md) for concrete setup instructions.
+Choose a mode in [GETTING_STARTED.md](GETTING_STARTED.md#which-mode-to-use). For setup steps, see
+[GETTING_STARTED.md](GETTING_STARTED.md) and [API_SERVER.md](API_SERVER.md).

@@ -16,9 +16,14 @@ Three runtime setups exist. They differ in where the backends run, not in the ag
 
 ### Which mode to use
 
-- **Local.** Daily development and debugging. Use it for prompt, retrieval, and UI work. It needs no AWS account.
-- **Serverless-local.** Check the AWS code path (Lambda handler, Bedrock calls, DynamoDB sessions) before a deploy. Use it for a few targeted runs, not for bulk evaluation, because every chat message calls Bedrock.
-- **AWS (cloud).** The `dev` environment has observed resources in `us-east-1`, but its initial apply was partial. Inspect the remote state and a fresh corrected plan before an approved apply; staging and prod are not applied. See [DEPLOYMENT.md](DEPLOYMENT.md).
+| Mode | Use when | Bedrock calls and cost | Security controls |
+|---|---|---|---|
+| Local | Developing or debugging; measuring answer quality and latency; quick demos; questions and documents must stay on your machine | None | Security screen and scope gate only. No Cognito sign-in, WAF, or Bedrock Guardrails. |
+| Serverless-local | Testing the Lambda handler, Bedrock calls, and DynamoDB session history before a deploy | Yes. Each chat message costs money. Use it for a few targeted runs, not bulk evaluation. | Same code path as AWS. Bedrock Guardrails apply when the guardrail ID and version are set. No Cognito sign-in or WAF. |
+| AWS (cloud) | Using the deployed app; running managed AWS services (API Gateway, Lambda, OpenSearch Serverless, ElastiCache, DynamoDB); changing an approved staging or production stack | Yes | Cognito sign-in, WAF on the API stage, and Bedrock Guardrails |
+
+When a question uses web search, the query goes to Tavily (`api.tavily.com`) in every mode. In
+local mode, that query leaves the machine.
 
 ### What costs money
 
@@ -209,7 +214,7 @@ joined to off-topic text.
 `FOLLOWUP_USER_TURNS` (code default `3`, range 1-20) sets how many recent user
 questions are joined into the search text for a follow-up. The same value applies
 in local and serverless mode. The project `.env` and `.env.serverless-local` set it
-to `10`, the value measured in [EVAL_LOCAL.md](EVAL_LOCAL.md#long-history-cases-depth-3-vs-depth-10).
+to `10`, the value measured in [EVAL_LOCAL.md](EVAL_RESULTS.md#long-history-cases-depth-3-vs-depth-10).
 Deployments that do not read those files (for example Lambda) use the code default
 unless the variable is set in their environment.
 

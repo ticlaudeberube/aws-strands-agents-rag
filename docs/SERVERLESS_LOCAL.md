@@ -51,10 +51,8 @@ works across Claude, Nova, and Llama with no per-provider body code.
 
 1. **Docker** running (`docker ps`).
 2. **AWS credentials** for the account with Bedrock access, in the project
-   Region. This guide uses account `996428372683` in `us-east-1`.
-3. **Bedrock model access**. The project's historical default
-   `anthropic.claude-3-haiku-20240307-v1:0` is **end-of-life** and no longer
-   invokable. Two options:
+   Region. This guide uses `us-east-1`.
+3. **Bedrock model access**. Two options:
    - **Amazon Nova** (default here): `amazon.nova-lite-v1:0`. No extra access
      form; works immediately via Converse.
    - **Anthropic Claude**: requires a one-time **Anthropic use-case (First Time
@@ -271,24 +269,14 @@ that uses a pronoun ("what are **its** tuning parameters?"). The second answer
 resolves the reference using the history loaded from DynamoDB, confirming
 `route_rag_query`'s `history` wiring end-to-end.
 
-## The "vector database unavailable" warning (fixed)
+## Health check in serverless-local
 
-**Symptom:** the GUI showed *"The vector database is unavailable. Knowledge-base
-search and persistent cached questions are unavailable."* even though chat
-answers returned real sources.
-
-**Cause:** the stock `/health` endpoint in `api_server.py` is Local-Mode only
-and probed the local agent's `vector_db` attribute. The serverless shim is
-wired differently, so the probe was skipped and health always reported
-`vector_db_available: false`. Retrieval was never actually broken; only the
-health check was wrong.
-
-**Fix (local-only):** `scripts/serverless_api_server.py` overrides the `/health`
-route with a serverless-aware version that pings the local **OpenSearch** and
-**Redis** backends and reports `deployment_mode: serverless`,
-`vector_db: http://localhost:9200`, and `vector_db_available: true` when
-OpenSearch responds. This lives entirely in the wrapper — `api_server.py` and
-`src/` are untouched, so Local Mode behaviour is unchanged.
+`GET /health` reports serverless backends. The `/health` route in `api_server.py` is
+Local-Mode only and probes the local agent's `vector_db` attribute, which the serverless shim
+does not set. `scripts/serverless_api_server.py` overrides the route. The override pings the
+local OpenSearch and Redis backends and returns `deployment_mode: serverless`,
+`vector_db: http://localhost:9200`, and `vector_db_available: true` when OpenSearch responds.
+The override lives only in the wrapper, so `api_server.py` and `src/` are unchanged.
 
 ---
 
@@ -375,12 +363,13 @@ complete.
   `route_rag_query` / `shared_route` accept an optional `history`, and a compact
   transcript of recent turns is prepended to the generation prompt so
   pronouns/references resolve (e.g. "what are *its* parameters?" after asking
-  about HNSW). Embeddings and cache keys stay keyed on the raw question, so
-  caching is unchanged. The real Lambda handler and the serverless shim load
+  about HNSW). Cache logical keys normalize question whitespace and case while
+  retaining the original question text in the cache document. The real Lambda
+  handler and the serverless shim load
   history from DynamoDB and pass it in.
   **Local Mode (`DEPLOYMENT_MODE=local`, Ollama + OpenSearch + `api_server.py`)**
-  now routes answering through the same `shared_route` pipeline via
-  `LocalOpenSearchAgent`, so the `history` plumbing is shared. Local Mode has no
+  routes answering through the same `shared_route` pipeline via
+  `LocalOpenSearchAgent`, so both modes share the `history` plumbing. Local Mode has no
   DynamoDB session store, so it does not persist history across requests on its
   own; it relies on the request's `conversation_history`.
 - **DynamoDB session persistence IS wired** — the shim builds a local
@@ -404,7 +393,7 @@ For the full list of what separates this local setup from a real AWS deploy, see
   currently returns a finished `RoutingResult`), so it is deferred.
 - **Richer seed KB** or a loader so retrieval reflects real content instead of
   the two demonstration documents.
-- **Per-session history persistence in Local Mode.** Local Mode now shares the
+- **Per-session history persistence in Local Mode.** Local Mode shares the
   `shared_route` `history` plumbing via `LocalOpenSearchAgent`, but has no
   DynamoDB session store, so it cannot persist history across stateless requests
   on its own. Sourcing it from the request's `conversation_history` (or adding a

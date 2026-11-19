@@ -148,7 +148,7 @@ The serverless cache-prime Lambda is an operator-only deployment detail outside
 this API surface. It is disabled by default, VPC-attached, dev-only, and has no
 API Gateway route or public Lambda invoke permission. Approved writes use the
 stage-bound AWS control-plane command documented in
-[DEPLOYMENT.md](DEPLOYMENT.md#6e-cloud-cache-priming-preflight-and-approval-gate);
+[OPERATIONS.md](OPERATIONS.md#6e-cloud-cache-priming-preflight-and-approval-gate);
 the browser and authenticated chat API never submit cache-prime payloads.
 
 The serverless handler (`agentcore_handler.py`) returns a different envelope from the local OpenAI-compatible payload above. Alongside the answer and `sources`, each response includes anti-hallucination quality fields — `confidence_score`, `grounding_score`, and `web_search_unavailable` — plus `tier_used` (`cache` / `kb` / `websearch`), `session_id`, and `latency_ms`. See [docs/ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md) for how `grounding_score` and `confidence_score` are computed and surfaced.

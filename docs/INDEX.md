@@ -8,6 +8,7 @@ This is the current, active documentation set for the project.
 - [HOW_TO.md](HOW_TO.md) — practical setup and usage guide
 - [GETTING_STARTED.md](GETTING_STARTED.md) — installation and environment setup
 - [ARCHITECTURE.md](ARCHITECTURE.md) — mode selection, runtime flow, and high-level AWS architecture diagrams
+- [DETAILED_DEPLOYMENT_REFERENCE.md](DETAILED_DEPLOYMENT_REFERENCE.md) — observed AWS resources, unconfirmed relationships, and the detailed diagram files
 - [VECTORIZATION.md](VECTORIZATION.md) — embedding pipeline in both modes, embedding-space constraints, S3-free import options, and optimization notes
 - [API_SERVER.md](API_SERVER.md) — API contract and sample requests
 - [CHATBOT_GUI_FEATURES.md](CHATBOT_GUI_FEATURES.md) — chatbot UI behavior and feature reference
@@ -16,17 +17,18 @@ This is the current, active documentation set for the project.
 
 - [ANTI_HALLUCINATION.md](ANTI_HALLUCINATION.md) — layered anti-hallucination design, thresholds, and observability
 - [EVAL_LOCAL.md](EVAL_LOCAL.md) — local MLflow evaluation harness (usage and interpretation)
+- [EVAL_RESULTS.md](EVAL_RESULTS.md) — measured evaluation results (appendix to EVAL_LOCAL and the roadmap)
 - [GOVERNANCE.md](GOVERNANCE.md) — how local MLflow evidence and production controls govern changes to thresholds and infrastructure
-- [ROADMAP.md](ROADMAP.md) — follow-up work for Guardrails, PII handling, chunking, the eval loop, scope and context handling, and Strands options
 
 ## Deployment
 
 - [DEPLOYMENT.md](DEPLOYMENT.md) — serverless/AWS deployment overview
-- [AUTHENTICATION.md](AUTHENTICATION.md) — Cognito sign-in, invite-only user management, API JWT authorization
+- [AWS_STAGES_AND_APPROVALS.md](AWS_STAGES_AND_APPROVALS.md) — stages, state keys, apply rules, and approval tokens
+- [OPERATIONS.md](OPERATIONS.md) — approval-gated AWS operations: diagnostics, index repair, cache priming, indexing recovery
+- [AUTHENTICATION.md](AUTHENTICATION.md) — Cognito sign-in, invite-only user management, and REST API authorization
 - [infrastructure/terraform/DEPLOYMENT.md](../infrastructure/terraform/DEPLOYMENT.md) — Terraform deployment runbook (prerequisites, state bootstrap, deploy and teardown)
 - [docker/README.md](../docker/README.md) — the local Docker stack (OpenSearch, Redis, DynamoDB Local)
 - [SERVERLESS_LOCAL.md](SERVERLESS_LOCAL.md) — run serverless-local (real Bedrock + local OpenSearch/Redis/DynamoDB)
-- [AWS_DEPLOYMENT_GAPS.md](AWS_DEPLOYMENT_GAPS.md) — what stands between local serverless and a real AWS deploy
 
 ## Interfaces and tooling
 

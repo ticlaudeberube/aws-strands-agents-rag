@@ -1,0 +1,648 @@
+<svg class="light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2403.15 2657.3" width="2403.15" height="2657.3" id="m897b01__root" data-diagram-type="sequence">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-edge--dashed .m-path,.mercat .m-edge--dashed{stroke-dasharray:5 4}.mercat .m-edge-label .m-shape{fill:var(--m-pill-bg);stroke:var(--m-pill-border);stroke-width:1px}.mercat .m-edge-label .m-label{fill:var(--m-text-sec)}.mercat .m-group .m-shape{fill:var(--m-group-fill);stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-frame{fill:none;stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-label{fill:var(--m-group-text)}.mercat .t-label{font-size:13px;font-weight:500}.mercat .t-edge{font-size:11px;font-weight:400}.mercat .t-caption{font-size:10px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#m897b01__root{--m-bg:#ffffff;--m-text:#1f1f1f;--m-text-sec:#797979;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-group-fill:#f8f9fa;--m-group-stroke:#747775;--m-group-hdr:#f4f4f4;--m-group-text:#1f1f1f;--m-pill-bg:#fbfbfb;--m-pill-border:#d7d7d7}</style>
+  <style data-mercat-style="theme-dark">#m897b01__root.dark{--m-bg:#1f1f1f;--m-text:#e3e3e3;--m-text-sec:#959595;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-group-fill:#2d2e30;--m-group-stroke:#8e918f;--m-group-hdr:#292929;--m-group-text:#e3e3e3;--m-pill-bg:#232323;--m-pill-border:#424242}</style>
+  <style data-mercat-style="type">#m897b01__root .seq-actor-icon-bg{fill:none;stroke:var(--m-line);stroke-width:1.5px}#m897b01__root .seq-actor-icon-line{fill:none;stroke:var(--m-line);stroke-width:1.5px}#m897b01__root .seq-lifeline&gt;.m-path{fill:none;stroke:var(--m-line);stroke-width:0.75px;stroke-dasharray:6 4}#m897b01__root .seq-block-box{fill:none;stroke:var(--m-node-stroke);stroke-width:1.5px}#m897b01__root .seq-block-badge&gt;.m-shape{fill:var(--m-group-hdr);stroke:var(--m-node-stroke);stroke-width:1.5px}#m897b01__root .seq-block-badge&gt;.m-label{fill:var(--m-text)}#m897b01__root .seq-block-guard&gt;.m-label{fill:var(--m-text)}#m897b01__root .seq-block-divider{fill:none;stroke:var(--m-node-stroke);stroke-width:0.85px;stroke-dasharray:5 3}#m897b01__root .seq-number-bg{fill:var(--m-line);stroke:var(--m-bg);stroke-width:1px}#m897b01__root .seq-number{fill:var(--m-bg)}</style>
+  <g class="mercat mercat-sequence" transform="translate(44, 0)">
+    <defs>
+      <marker id="m897b01__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g class="seq-lifeline">
+      <line x1="70" y1="92.45" x2="70" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="250.07" y1="70" x2="250.07" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="691.96" y1="70" x2="691.96" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1150.36" y1="70" x2="1150.36" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1370.74" y1="70" x2="1370.74" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1593.47" y1="70" x2="1593.47" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1800.91" y1="70" x2="1800.91" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="2014.04" y1="70" x2="2014.04" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="2241.32" y1="70" x2="2241.32" y2="2564.85" class="m-path"/>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f0" data-role="group">
+      <rect x="16" y="250.35" width="1184.36" height="116.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,250.35 58,250.35 58,264.85 52.5,270.35 16,270.35" class="m-shape"/>
+        <text x="36.04" y="260.35" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="260.35" class="m-label t-edge" text-anchor="start">Attack Detected or Exception</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f1" data-role="group">
+      <rect x="16" y="476.25" width="1394.74" height="190.2" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,476.25 58,476.25 58,490.75 52.5,496.25 16,496.25" class="m-shape"/>
+        <text x="36.04" y="486.25" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="486.25" class="m-label t-edge" text-anchor="start">Blocked</text>
+      </g>
+      <line x1="16" y1="592.85" x2="1410.74" y2="592.85" class="m-path seq-block-divider"/>
+      <g class="seq-block-badge">
+        <polygon points="16,592.85 58,592.85 58,607.35 52.5,612.85 16,612.85" class="m-shape"/>
+        <text x="36.04" y="602.85" class="m-label t-edge" text-anchor="middle">else</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="602.85" class="m-label t-edge" text-anchor="start">PII Anonymized</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__opt_5f2" data-role="group">
+      <rect x="6" y="390.95" width="1414.74" height="287.5" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="6,390.95 48,390.95 48,405.45 42.5,410.95 6,410.95" class="m-shape"/>
+        <text x="26.04" y="400.95" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="400.95" class="m-label t-edge" text-anchor="start">Guardrail ID &amp; Version Configured</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f3" data-role="group">
+      <rect x="16" y="832.35" width="1184.36" height="116.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,832.35 58,832.35 58,846.85 52.5,852.35 16,852.35" class="m-shape"/>
+        <text x="36.04" y="842.35" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="842.35" class="m-label t-edge" text-anchor="start">Cosine Similarity &lt; 0.35 or Embedding Error</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f4" data-role="group">
+      <rect x="16" y="1299.15" width="1374.74" height="190.2" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,1299.15 58,1299.15 58,1313.65 52.5,1319.15 16,1319.15" class="m-shape"/>
+        <text x="36.04" y="1309.15" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1309.15" class="m-label t-edge" text-anchor="start">Blocked</text>
+      </g>
+      <line x1="16" y1="1415.75" x2="1390.74" y2="1415.75" class="m-path seq-block-divider"/>
+      <g class="seq-block-badge">
+        <polygon points="16,1415.75 58,1415.75 58,1430.25 52.5,1435.75 16,1435.75" class="m-shape"/>
+        <text x="36.04" y="1425.75" class="m-label t-edge" text-anchor="middle">else</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1425.75" class="m-label t-edge" text-anchor="start">Pass</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f5" data-role="group">
+      <rect x="6" y="1140.25" width="1394.74" height="361.1" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="6,1140.25 48,1140.25 48,1154.75 42.5,1160.25 6,1160.25" class="m-shape"/>
+        <text x="26.04" y="1150.25" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1150.25" class="m-label t-edge" text-anchor="start">No Stored Source Text</text>
+      </g>
+      <line x1="6" y1="1213.55" x2="1400.74" y2="1213.55" class="m-path seq-block-divider"/>
+      <g class="seq-block-badge">
+        <polygon points="6,1213.55 48,1213.55 48,1228.05 42.5,1233.55 6,1233.55" class="m-shape"/>
+        <text x="26.04" y="1223.55" class="m-label t-edge" text-anchor="middle">else</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1223.55" class="m-label t-edge" text-anchor="start">Has Stored Source Text</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f6" data-role="group">
+      <rect x="-4" y="1112.25" width="1414.74" height="401.1" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="-4,1112.25 38,1112.25 38,1126.75 32.5,1132.25 -4,1132.25" class="m-shape"/>
+        <text x="16.04" y="1122.25" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1122.25" class="m-label t-edge" text-anchor="start">Cache Hit</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__opt_5f7" data-role="group">
+      <rect x="-14" y="1026.95" width="1864.91" height="498.4" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="-14,1026.95 28,1026.95 28,1041.45 22.5,1046.95 -14,1046.95" class="m-shape"/>
+        <text x="6.04" y="1036.95" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1036.95" class="m-label t-edge" text-anchor="start">Not Time-Sensitive</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f8" data-role="group">
+      <rect x="16" y="1635.95" width="725.96" height="73.3" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,1635.95 58,1635.95 58,1650.45 52.5,1655.95 16,1655.95" class="m-shape"/>
+        <text x="36.04" y="1645.95" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1645.95" class="m-label t-edge" text-anchor="start">No Usable Text in Any Source (Layer 2)</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__alt_5f9" data-role="group">
+      <rect x="16" y="1905.15" width="2265.32" height="190.2" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,1905.15 58,1905.15 58,1919.65 52.5,1925.15 16,1925.15" class="m-shape"/>
+        <text x="36.04" y="1915.15" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1915.15" class="m-label t-edge" text-anchor="start">Blocked</text>
+      </g>
+      <line x1="16" y1="2021.75" x2="2281.32" y2="2021.75" class="m-path seq-block-divider"/>
+      <g class="seq-block-badge">
+        <polygon points="16,2021.75 58,2021.75 58,2036.25 52.5,2041.75 16,2041.75" class="m-shape"/>
+        <text x="36.04" y="2031.75" class="m-label t-edge" text-anchor="middle">else</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="2031.75" class="m-label t-edge" text-anchor="start">PII Anonymized</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__opt_5f10" data-role="group">
+      <rect x="6" y="1819.85" width="2285.32" height="287.5" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="6,1819.85 48,1819.85 48,1834.35 42.5,1839.85 6,1839.85" class="m-shape"/>
+        <text x="26.04" y="1829.85" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1829.85" class="m-label t-edge" text-anchor="start">Guardrail ID &amp; Version Configured</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__opt_5f11" data-role="group">
+      <rect x="637.96" y="2185.35" width="1653.36" height="159.9" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="637.96,2185.35 679.96,2185.35 679.96,2199.85 674.46,2205.35 637.96,2205.35" class="m-shape"/>
+        <text x="658" y="2195.35" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="703.96" y="2195.35" class="m-label t-edge" text-anchor="start">Score &lt; 0.35 &amp; KB Path &amp; Retry Enabled (Layer 3 Soft-Steer)</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="m897b01__group__opt_5f12" data-role="group">
+      <rect x="637.96" y="2423.25" width="1653.36" height="73.3" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="637.96,2423.25 679.96,2423.25 679.96,2437.75 674.46,2443.25 637.96,2443.25" class="m-shape"/>
+        <text x="658" y="2433.25" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="703.96" y="2433.25" class="m-label t-edge" text-anchor="start">Caveat Applied</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__User__Lambda__0" data-role="connector">
+      <path d="M 70 131.75 L 250.07 131.75" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="160.04" y="119.6" class="m-label t-edge" text-anchor="middle">API Request</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="70" cy="131.75" r="9" class="seq-number-bg"/>
+        <text x="70" y="131.75" class="m-label seq-number t-caption" text-anchor="middle">1</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Lambda__Router__0" data-role="connector">
+      <path d="M 250.07 175.05 L 691.96 175.05" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="162.9" class="m-label t-edge" text-anchor="middle">Invoke shared_route(query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="250.07" cy="175.05" r="9" class="seq-number-bg"/>
+        <text x="250.07" y="175.05" class="m-label seq-number t-caption" text-anchor="middle">2</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Gate__0" data-role="connector">
+      <path d="M 691.96 218.35 L 1150.36 218.35" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="206.2" class="m-label t-edge" text-anchor="middle">screen_security(query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="218.35" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="218.35" class="m-label seq-number t-caption" text-anchor="middle">3</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Gate__Router__0" data-role="connector">
+      <path d="M 1150.36 303.65 L 691.96 303.65" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="291.5" class="m-label t-edge" text-anchor="middle">Block (Fail Closed)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1150.36" cy="303.65" r="9" class="seq-number-bg"/>
+        <text x="1150.36" y="303.65" class="m-label seq-number t-caption" text-anchor="middle">4</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__0" data-role="connector">
+      <path d="M 691.96 346.95 L 70 346.95" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="334.8" class="m-label t-edge" text-anchor="middle">Return Fixed Security Refusal</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="346.95" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="346.95" class="m-label seq-number t-caption" text-anchor="middle">5</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__GR__0" data-role="connector">
+      <path d="M 691.96 444.25 L 1370.74 444.25" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="432.1" class="m-label t-edge" text-anchor="middle">ApplyGuardrail(source=INPUT, query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="444.25" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="444.25" class="m-label seq-number t-caption" text-anchor="middle">6</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__GR__Router__0" data-role="connector">
+      <path d="M 1370.74 529.55 L 691.96 529.55" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1260.55" y="517.4" class="m-label t-edge" text-anchor="middle">GUARDRAIL_INTERVENED</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1370.74" cy="529.55" r="9" class="seq-number-bg"/>
+        <text x="1370.74" y="529.55" class="m-label seq-number t-caption" text-anchor="middle">7</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__1" data-role="connector">
+      <path d="M 691.96 572.85 L 70 572.85" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="560.7" class="m-label t-edge" text-anchor="middle">Return Guardrail Refusal (Skip Cache)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="572.85" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="572.85" class="m-label seq-number t-caption" text-anchor="middle">8</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__GR__Router__1" data-role="connector">
+      <path d="M 1370.74 646.45 L 691.96 646.45" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1260.55" y="634.3" class="m-label t-edge" text-anchor="middle">Return Sanitized Query</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1370.74" cy="646.45" r="9" class="seq-number-bg"/>
+        <text x="1370.74" y="646.45" class="m-label seq-number t-caption" text-anchor="middle">9</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Titan__0" data-role="connector">
+      <path d="M 691.96 713.75 L 1593.47 713.75" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="701.6" class="m-label t-edge" text-anchor="middle">Embed Query (or Sanitized Query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="713.75" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="713.75" class="m-label seq-number t-caption" text-anchor="middle">10</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Titan__Router__0" data-role="connector">
+      <path d="M 1593.47 757.05 L 691.96 757.05" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1482.11" y="744.9" class="m-label t-edge" text-anchor="middle">768-dim PCA Vector</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1593.47" cy="757.05" r="9" class="seq-number-bg"/>
+        <text x="1593.47" y="757.05" class="m-label seq-number t-caption" text-anchor="middle">11</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Gate__1" data-role="connector">
+      <path d="M 691.96 800.35 L 1150.36 800.35" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="788.2" class="m-label t-edge" text-anchor="middle">ScopeGate.check(vector vs. ANCHORS)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="800.35" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="800.35" class="m-label seq-number t-caption" text-anchor="middle">12</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Gate__Router__1" data-role="connector">
+      <path d="M 1150.36 885.65 L 691.96 885.65" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="873.5" class="m-label t-edge" text-anchor="middle">Out of Scope (Fail Closed)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1150.36" cy="885.65" r="9" class="seq-number-bg"/>
+        <text x="1150.36" y="885.65" class="m-label seq-number t-caption" text-anchor="middle">13</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__2" data-role="connector">
+      <path d="M 691.96 928.95 L 70 928.95" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="916.8" class="m-label t-edge" text-anchor="middle">Return Scope Refusal</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="928.95" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="928.95" class="m-label seq-number t-caption" text-anchor="middle">14</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Router__0" data-role="connector">
+      <path d="M 691.96 964.95 L 715.96 964.95 A 6 6 0 0 1 721.96 970.95 L 721.96 988.95 A 6 6 0 0 1 715.96 994.95 L 691.96 994.95" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="729.96" y="979.95" class="m-label t-edge" text-anchor="start">is_time_sensitive_query(query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="964.95" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="964.95" class="m-label seq-number t-caption" text-anchor="middle">15</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Store__0" data-role="connector">
+      <path d="M 691.96 1080.25 L 1800.91 1080.25" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="1068.1" class="m-label t-edge" text-anchor="middle">Semantic Cache Lookup (sim &gt;= 0.92)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1080.25" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1080.25" class="m-label seq-number t-caption" text-anchor="middle">16</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__3" data-role="connector">
+      <path d="M 691.96 1193.55 L 70 1193.55" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="1181.4" class="m-label t-edge" text-anchor="middle">Return Refusal</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1193.55" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1193.55" class="m-label seq-number t-caption" text-anchor="middle">17</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__GR__1" data-role="connector">
+      <path d="M 691.96 1267.15 L 1370.74 1267.15" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="1255" class="m-label t-edge" text-anchor="middle">ApplyGuardrail(source=OUTPUT, cached_answer, source)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1267.15" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1267.15" class="m-label seq-number t-caption" text-anchor="middle">18</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__GR__Router__2" data-role="connector">
+      <path d="M 1370.74 1352.45 L 691.96 1352.45" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1260.55" y="1340.3" class="m-label t-edge" text-anchor="middle">GUARDRAIL_INTERVENED</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1370.74" cy="1352.45" r="9" class="seq-number-bg"/>
+        <text x="1370.74" y="1352.45" class="m-label seq-number t-caption" text-anchor="middle">19</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__4" data-role="connector">
+      <path d="M 691.96 1395.75 L 70 1395.75" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="1383.6" class="m-label t-edge" text-anchor="middle">Return Guardrail Refusal</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1395.75" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1395.75" class="m-label seq-number t-caption" text-anchor="middle">20</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__5" data-role="connector">
+      <path d="M 691.96 1469.35 L 70 1469.35" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="1457.2" class="m-label t-edge" text-anchor="middle">Return Cached Answer</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1469.35" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1469.35" class="m-label seq-number t-caption" text-anchor="middle">21</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Store__1" data-role="connector">
+      <path d="M 691.96 1560.65 L 1800.91 1560.65" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="1548.5" class="m-label t-edge" text-anchor="middle">Query KB / Web Fallback (&lt; 0.15)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1560.65" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1560.65" class="m-label seq-number t-caption" text-anchor="middle">22</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Store__Router__0" data-role="connector">
+      <path d="M 1800.91 1603.95 L 691.96 1603.95" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1697.19" y="1591.8" class="m-label t-edge" text-anchor="middle">Return Chunks / Snippets</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1800.91" cy="1603.95" r="9" class="seq-number-bg"/>
+        <text x="1800.91" y="1603.95" class="m-label seq-number t-caption" text-anchor="middle">23</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__6" data-role="connector">
+      <path d="M 691.96 1689.25 L 70 1689.25" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="1677.1" class="m-label t-edge" text-anchor="middle">Return NO_GROUNDING_ANSWER (Skip Bedrock)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1689.25" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1689.25" class="m-label seq-number t-caption" text-anchor="middle">24</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Bedrock__0" data-role="connector">
+      <path d="M 691.96 1744.55 L 2014.04 1744.55" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="1732.4" class="m-label t-edge" text-anchor="middle">Converse API (No guardrailConfig; uses SYSTEM_INSTRUCTIONS)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1744.55" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1744.55" class="m-label seq-number t-caption" text-anchor="middle">25</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Bedrock__Router__0" data-role="connector">
+      <path d="M 2014.04 1787.85 L 691.96 1787.85" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1907.48" y="1775.7" class="m-label t-edge" text-anchor="middle">Raw Answer</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="2014.04" cy="1787.85" r="9" class="seq-number-bg"/>
+        <text x="2014.04" y="1787.85" class="m-label seq-number t-caption" text-anchor="middle">26</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__GR__2" data-role="connector">
+      <path d="M 691.96 1873.15 L 1370.74 1873.15" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="1861" class="m-label t-edge" text-anchor="middle">ApplyGuardrail(source=OUTPUT, query, answer, grounding_source)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1873.15" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1873.15" class="m-label seq-number t-caption" text-anchor="middle">27</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__CW__0" data-role="connector">
+      <path d="M 691.96 1958.45 L 2241.32 1958.45" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="1946.3" class="m-label t-edge" text-anchor="middle">Emit answer/guardrail_blocked</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="1958.45" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="1958.45" class="m-label seq-number t-caption" text-anchor="middle">28</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__7" data-role="connector">
+      <path d="M 691.96 2001.75 L 70 2001.75" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="1989.6" class="m-label t-edge" text-anchor="middle">Return Guardrail Refusal (Skip Retry &amp; Cache)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2001.75" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2001.75" class="m-label seq-number t-caption" text-anchor="middle">29</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__GR__Router__3" data-role="connector">
+      <path d="M 1370.74 2075.35 L 691.96 2075.35" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1260.55" y="2063.2" class="m-label t-edge" text-anchor="middle">Return Rewritten Answer</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1370.74" cy="2075.35" r="9" class="seq-number-bg"/>
+        <text x="1370.74" y="2075.35" class="m-label seq-number t-caption" text-anchor="middle">30</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Router__1" data-role="connector">
+      <path d="M 691.96 2123.35 L 715.96 2123.35 A 6 6 0 0 1 721.96 2129.35 L 721.96 2147.35 A 6 6 0 0 1 715.96 2153.35 L 691.96 2153.35" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="729.96" y="2138.35" class="m-label t-edge" text-anchor="start">compute_grounding_score(answer, sources)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2123.35" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2123.35" class="m-label seq-number t-caption" text-anchor="middle">31</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__CW__1" data-role="connector">
+      <path d="M 691.96 2238.65 L 2241.32 2238.65" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="2226.5" class="m-label t-edge" text-anchor="middle">Emit answer/grounding_retry</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2238.65" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2238.65" class="m-label seq-number t-caption" text-anchor="middle">32</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Store__2" data-role="connector">
+      <path d="M 691.96 2281.95 L 1800.91 2281.95" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="2269.8" class="m-label t-edge" text-anchor="middle">Re-query KB with widened top_k (2x, max 50)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2281.95" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2281.95" class="m-label seq-number t-caption" text-anchor="middle">33</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Bedrock__1" data-role="connector">
+      <path d="M 691.96 2325.25 L 2014.04 2325.25" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="2313.1" class="m-label t-edge" text-anchor="middle">Regenerate Answer &amp; Keep Higher Score</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2325.25" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2325.25" class="m-label seq-number t-caption" text-anchor="middle">34</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__Router__2" data-role="connector">
+      <path d="M 691.96 2361.25 L 715.96 2361.25 A 6 6 0 0 1 721.96 2367.25 L 721.96 2385.25 A 6 6 0 0 1 715.96 2391.25 L 691.96 2391.25" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="729.96" y="2376.25" class="m-label t-edge" text-anchor="start">Apply at most 1 Caveat (LOW_GROUNDING or LOW_CONFIDENCE)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2361.25" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2361.25" class="m-label seq-number t-caption" text-anchor="middle">35</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="m897b01__edge__Router__CW__2" data-role="connector">
+      <path d="M 691.96 2476.55 L 2241.32 2476.55" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="921.16" y="2464.4" class="m-label t-edge" text-anchor="middle">Emit answer/low_grounding or answer/low_confidence</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2476.55" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2476.55" class="m-label seq-number t-caption" text-anchor="middle">36</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="m897b01__edge__Router__User__8" data-role="connector">
+      <path d="M 691.96 2531.85 L 70 2531.85" class="m-path" marker-end="url(#m897b01__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="471.01" y="2519.7" class="m-label t-edge" text-anchor="middle">JSON Response (answer + confidence_score + grounding_score)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="691.96" cy="2531.85" r="9" class="seq-number-bg"/>
+        <text x="691.96" y="2531.85" class="m-label seq-number t-caption" text-anchor="middle">37</text>
+      </g>
+    </g>
+    <g class="m-node m-node--actor seq-actor" id="m897b01__node__User" data-role="actor">
+      <circle cx="70" cy="50" r="13.5" class="m-shape seq-actor-icon-bg"/>
+      <circle cx="70" cy="47" r="4.5" class="m-path seq-actor-icon-line"/>
+      <path d="M 60.44 59.53 C 62.63 57.56, 66.1 56, 70 56 C 73.9 56, 77.37 57.56, 79.56 59.53" class="m-path seq-actor-icon-line"/>
+      <text x="70" y="84" class="m-label t-label" text-anchor="middle">User</text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__Lambda" data-role="actor">
+      <rect x="150" y="30" width="200.14" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="250.07" y="50" class="m-label t-label" text-anchor="middle"><tspan x="250.07" dy="-8.45px">Lambda Handler</tspan><tspan x="250.07" dy="16.9px">(agentcore_handler.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__Router" data-role="actor">
+      <rect x="613.99" y="30" width="155.94" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="691.96" y="50" class="m-label t-label" text-anchor="middle"><tspan x="691.96" dy="-8.45px">shared_route &amp;</tspan><tspan x="691.96" dy="16.9px">route_rag_query</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__Gate" data-role="actor">
+      <rect x="1066.51" y="30" width="167.7" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1150.36" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1150.36" dy="-8.45px">In-Code Guardrails</tspan><tspan x="1150.36" dy="16.9px">(guardrails.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__GR" data-role="actor">
+      <rect x="1281.15" y="30" width="179.19" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1370.74" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1370.74" dy="-8.45px">Bedrock Guardrails</tspan><tspan x="1370.74" dy="16.9px">(ApplyGuardrail API)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__Titan" data-role="actor">
+      <rect x="1500.34" y="30" width="186.26" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1593.47" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1593.47" dy="-8.45px">Bedrock Embeddings</tspan><tspan x="1593.47" dy="16.9px">(Titan v1 768-dim)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__Store" data-role="actor">
+      <rect x="1727.22" y="30" width="147.37" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1800.91" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1800.91" dy="-8.45px">Cloud KB /</tspan><tspan x="1800.91" dy="16.9px">Semantic Cache</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__Bedrock" data-role="actor">
+      <rect x="1914.59" y="30" width="198.9" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="2014.04" y="50" class="m-label t-label" text-anchor="middle">Bedrock Converse API</text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="m897b01__node__CW" data-role="actor">
+      <rect x="2153.5" y="30" width="175.66" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="2241.32" y="50" class="m-label t-label" text-anchor="middle">CloudWatch Metrics</text>
+    </g>
+    <g class="m-node m-node--actor seq-actor">
+      <circle cx="70" cy="2584.85" r="13.5" class="m-shape seq-actor-icon-bg"/>
+      <circle cx="70" cy="2581.85" r="4.5" class="m-path seq-actor-icon-line"/>
+      <path d="M 60.44 2594.39 C 62.63 2592.41, 66.1 2590.85, 70 2590.85 C 73.9 2590.85, 77.37 2592.41, 79.56 2594.39" class="m-path seq-actor-icon-line"/>
+      <text x="70" y="2618.85" class="m-label t-label" text-anchor="middle">User</text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="150" y="2564.85" width="200.14" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="250.07" y="2584.85" class="m-label t-label" text-anchor="middle"><tspan x="250.07" dy="-8.45px">Lambda Handler</tspan><tspan x="250.07" dy="16.9px">(agentcore_handler.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="613.99" y="2564.85" width="155.94" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="691.96" y="2584.85" class="m-label t-label" text-anchor="middle"><tspan x="691.96" dy="-8.45px">shared_route &amp;</tspan><tspan x="691.96" dy="16.9px">route_rag_query</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1066.51" y="2564.85" width="167.7" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1150.36" y="2584.85" class="m-label t-label" text-anchor="middle"><tspan x="1150.36" dy="-8.45px">In-Code Guardrails</tspan><tspan x="1150.36" dy="16.9px">(guardrails.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1281.15" y="2564.85" width="179.19" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1370.74" y="2584.85" class="m-label t-label" text-anchor="middle"><tspan x="1370.74" dy="-8.45px">Bedrock Guardrails</tspan><tspan x="1370.74" dy="16.9px">(ApplyGuardrail API)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1500.34" y="2564.85" width="186.26" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1593.47" y="2584.85" class="m-label t-label" text-anchor="middle"><tspan x="1593.47" dy="-8.45px">Bedrock Embeddings</tspan><tspan x="1593.47" dy="16.9px">(Titan v1 768-dim)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1727.22" y="2564.85" width="147.37" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1800.91" y="2584.85" class="m-label t-label" text-anchor="middle"><tspan x="1800.91" dy="-8.45px">Cloud KB /</tspan><tspan x="1800.91" dy="16.9px">Semantic Cache</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1914.59" y="2564.85" width="198.9" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="2014.04" y="2584.85" class="m-label t-label" text-anchor="middle">Bedrock Converse API</text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="2153.5" y="2564.85" width="175.66" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="2241.32" y="2584.85" class="m-label t-label" text-anchor="middle">CloudWatch Metrics</text>
+    </g>
+  </g>
+</svg>

@@ -44,3 +44,6 @@ This is the current, active documentation set for the project.
 - AWS deployment: use `DEPLOYMENT_MODE=serverless`
 - Need runtime behavior details: read [API_SERVER.md](API_SERVER.md)
 - Need architecture context: read [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## Diagrams
+- Deployment modes diagrams: read [DIAGRAMS.md](DIAGRAMS.md)

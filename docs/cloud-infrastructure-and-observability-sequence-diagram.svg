@@ -1,0 +1,197 @@
+<svg class="light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2058.34 793.95" width="2058.34" height="793.95" id="me2cf97__root" data-diagram-type="sequence">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-edge--dashed .m-path,.mercat .m-edge--dashed{stroke-dasharray:5 4}.mercat .m-edge-label .m-shape{fill:var(--m-pill-bg);stroke:var(--m-pill-border);stroke-width:1px}.mercat .m-edge-label .m-label{fill:var(--m-text-sec)}.mercat .m-group .m-shape{fill:var(--m-group-fill);stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-frame{fill:none;stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-label{fill:var(--m-group-text)}.mercat .m-note .m-shape{fill:var(--m-note-fill);stroke:var(--m-note-stroke);stroke-width:1px}.mercat .m-note .m-shape-note-fold{fill:none;stroke:var(--m-note-stroke);stroke-width:1px}.mercat .m-note .m-label{fill:var(--m-note-text)}.mercat .t-label{font-size:13px;font-weight:500}.mercat .t-edge{font-size:11px;font-weight:400}.mercat .t-caption{font-size:10px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#me2cf97__root{--m-bg:#ffffff;--m-text:#1f1f1f;--m-text-sec:#797979;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-group-fill:#f8f9fa;--m-group-stroke:#747775;--m-group-hdr:#f4f4f4;--m-group-text:#1f1f1f;--m-pill-bg:#fbfbfb;--m-pill-border:#d7d7d7;--m-note-fill:#fef9e7;--m-note-stroke:#f39c12;--m-note-text:#1f1f1f}</style>
+  <style data-mercat-style="theme-dark">#me2cf97__root.dark{--m-bg:#1f1f1f;--m-text:#e3e3e3;--m-text-sec:#959595;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-group-fill:#2d2e30;--m-group-stroke:#8e918f;--m-group-hdr:#292929;--m-group-text:#e3e3e3;--m-pill-bg:#232323;--m-pill-border:#424242;--m-note-fill:#69550d;--m-note-stroke:#f39c12;--m-note-text:#e3e3e3}</style>
+  <style data-mercat-style="type">#me2cf97__root .seq-lifeline&gt;.m-path{fill:none;stroke:var(--m-line);stroke-width:0.75px;stroke-dasharray:6 4}#me2cf97__root .seq-activation&gt;.m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1px}#me2cf97__root .seq-block-box{fill:none;stroke:var(--m-node-stroke);stroke-width:1.5px}#me2cf97__root .seq-block-badge&gt;.m-shape{fill:var(--m-group-hdr);stroke:var(--m-node-stroke);stroke-width:1.5px}#me2cf97__root .seq-block-badge&gt;.m-label{fill:var(--m-text)}#me2cf97__root .seq-block-guard&gt;.m-label{fill:var(--m-text)}#me2cf97__root .seq-block-divider{fill:none;stroke:var(--m-node-stroke);stroke-width:0.85px;stroke-dasharray:5 3}#me2cf97__root .seq-number-bg{fill:var(--m-line);stroke:var(--m-bg);stroke-width:1px}#me2cf97__root .seq-number{fill:var(--m-bg)}</style>
+  <g class="mercat mercat-sequence">
+    <defs>
+      <marker id="me2cf97__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g>
+      <g class="seq-lifeline">
+        <line x1="121.05" y1="70" x2="121.05" y2="723.95" class="m-path"/>
+      </g>
+      <g class="seq-lifeline">
+        <line x1="466.7" y1="70" x2="466.7" y2="723.95" class="m-path"/>
+      </g>
+      <g class="seq-lifeline">
+        <line x1="799.69" y1="70" x2="799.69" y2="723.95" class="m-path"/>
+      </g>
+      <g class="seq-lifeline">
+        <line x1="1174.87" y1="70" x2="1174.87" y2="723.95" class="m-path"/>
+      </g>
+      <g class="seq-lifeline">
+        <line x1="1564.99" y1="70" x2="1564.99" y2="723.95" class="m-path"/>
+      </g>
+      <g class="seq-lifeline">
+        <line x1="1970.57" y1="70" x2="1970.57" y2="723.95" class="m-path"/>
+      </g>
+      <g class="seq-activation" id="me2cf97__node__ADOT__activation__1" data-role="step">
+        <rect x="1169.87" y="486.1" width="10" height="204.85" class="m-shape"/>
+      </g>
+      <g class="m-group seq-block" id="me2cf97__group__alt_5f0" data-role="group">
+        <rect x="412.7" y="234.9" width="653.14" height="157.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+        <g class="seq-block-badge">
+          <polygon points="412.7,234.9 454.7,234.9 454.7,249.4 449.2,254.9 412.7,254.9" class="m-shape"/>
+          <text x="432.74" y="244.9" class="m-label t-edge" text-anchor="middle">alt</text>
+        </g>
+        <g class="seq-block-guard">
+          <text x="478.7" y="244.9" class="m-label t-edge" text-anchor="start">Table Exists &amp; Valid Row</text>
+        </g>
+        <line x1="412.7" y1="298.2" x2="1065.84" y2="298.2" class="m-path seq-block-divider"/>
+        <g class="seq-block-badge">
+          <polygon points="412.7,298.2 454.7,298.2 454.7,312.7 449.2,318.2 412.7,318.2" class="m-shape"/>
+          <text x="432.74" y="308.2" class="m-label t-edge" text-anchor="middle">else</text>
+        </g>
+        <g class="seq-block-guard">
+          <text x="478.7" y="308.2" class="m-label t-edge" text-anchor="start">Unset, Missing, or Scan Error</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__Ops__DDB__0" data-role="connector">
+        <path d="M 121.05 159.6 L 466.7 159.6" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="293.88" y="147.45" class="m-label t-edge" text-anchor="middle">PutItem (e.g., answer_grounding_threshold = 0.45)</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="121.05" cy="159.6" r="9" class="seq-number-bg"/>
+          <text x="121.05" y="159.6" class="m-label seq-number t-caption" text-anchor="middle">1</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__Lambda__DDB__0" data-role="connector">
+        <path d="M 799.69 202.9 L 466.7 202.9" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="633.2" y="190.75" class="m-label t-edge" text-anchor="middle">ThresholdStore scans table once at Cold Start</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="799.69" cy="202.9" r="9" class="seq-number-bg"/>
+          <text x="799.69" y="202.9" class="m-label seq-number t-caption" text-anchor="middle">2</text>
+        </g>
+      </g>
+      <g class="m-node m-edge m-edge--dashed" id="me2cf97__edge__DDB__Lambda__0" data-role="connector">
+        <path d="M 466.7 288.2 L 799.69 288.2" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="633.2" y="276.05" class="m-label t-edge" text-anchor="middle">Coerce &amp; override matching settings.py defaults</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="466.7" cy="288.2" r="9" class="seq-number-bg"/>
+          <text x="466.7" y="288.2" class="m-label seq-number t-caption" text-anchor="middle">3</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__Lambda__Lambda__0" data-role="connector">
+        <path d="M 799.69 342.5 L 823.69 342.5 A 6 6 0 0 1 829.69 348.5 L 829.69 366.5 A 6 6 0 0 1 823.69 372.5 L 799.69 372.5" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="837.69" y="357.5" class="m-label t-edge" text-anchor="start">Fallback safely to settings.py defaults</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="799.69" cy="342.5" r="9" class="seq-number-bg"/>
+          <text x="799.69" y="342.5" class="m-label seq-number t-caption" text-anchor="middle">4</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__Lambda__ADOT__0" data-role="connector">
+        <path d="M 799.69 486.1 L 1169.87 486.1" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="984.78" y="473.95" class="m-label t-edge" text-anchor="middle">Auto-instrument Strands &amp; Tool Calls (enable_otel=true)</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="799.69" cy="486.1" r="9" class="seq-number-bg"/>
+          <text x="799.69" y="486.1" class="m-label seq-number t-caption" text-anchor="middle">5</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__Lambda__CW__0" data-role="connector">
+        <path d="M 799.69 529.4 L 1564.99 529.4" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="987.28" y="517.25" class="m-label t-edge" text-anchor="middle">MetricsEmitter.emit_named() + EMF Log Backstop</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="799.69" cy="529.4" r="9" class="seq-number-bg"/>
+          <text x="799.69" y="529.4" class="m-label seq-number t-caption" text-anchor="middle">6</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__ADOT__CW__0" data-role="connector">
+        <path d="M 1179.87 647.65 L 1564.99 647.65" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="1372.43" y="635.5" class="m-label t-edge" text-anchor="middle">Stream invocation logs, tool I/O, latency &amp; guardrail blocks</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="1179.87" cy="647.65" r="9" class="seq-number-bg"/>
+          <text x="1179.87" y="647.65" class="m-label seq-number t-caption" text-anchor="middle">7</text>
+        </g>
+      </g>
+      <g class="m-node m-edge" id="me2cf97__edge__ADOT__XRay__0" data-role="connector">
+        <path d="M 1179.87 690.95 L 1970.57 690.95" class="m-path" marker-end="url(#me2cf97__mk-arrow)"/>
+        <g class="m-edge-label">
+          <text x="1372.43" y="678.8" class="m-label t-edge" text-anchor="middle">Export active distributed traces</text>
+        </g>
+        <g class="seq-number-badge">
+          <circle cx="1179.87" cy="690.95" r="9" class="seq-number-bg"/>
+          <text x="1179.87" y="690.95" class="m-label seq-number t-caption" text-anchor="middle">8</text>
+        </g>
+      </g>
+      <g class="m-node m-note m-node--note seq-note" id="me2cf97__node__note_5f0" data-role="annotation">
+        <polygon points="320.82,90 594.67,90 599.93,95.26 599.93,116.3 320.82,116.3" class="m-shape"/>
+        <polyline points="594.67,90 594.67,95.26 599.93,95.26" class="m-shape-note-fold"/>
+        <text x="460.37" y="103.15" class="m-label t-edge" text-anchor="middle">1. Zero-Deploy Threshold Tuning (Cold Start)</text>
+      </g>
+      <g class="m-node m-note m-node--note seq-note" id="me2cf97__node__note_5f1" data-role="annotation">
+        <polygon points="1233.17,412.5 1531.83,412.5 1537.09,417.76 1537.09,438.8 1233.17,438.8" class="m-shape"/>
+        <polyline points="1531.83,412.5 1531.83,417.76 1537.09,417.76" class="m-shape-note-fold"/>
+        <text x="1385.13" y="425.65" class="m-label t-edge" text-anchor="middle">2. Per-Invocation Observability (Warm Execution)</text>
+      </g>
+      <g class="m-node m-note m-node--note seq-note" id="me2cf97__node__note_5f2" data-role="annotation">
+        <polygon points="1574.99,543.15 1771.18,543.15 1783.18,555.15 1783.18,612.35 1574.99,612.35" class="m-shape"/>
+        <polyline points="1771.18,543.15 1771.18,555.15 1783.18,555.15" class="m-shape-note-fold"/>
+        <text x="1679.09" y="577.75" class="m-label t-edge" text-anchor="middle"><tspan x="1679.09" dy="-21.45px">Tracks: answer/low_grounding,</tspan><tspan x="1679.09" dy="14.3px">answer/low_confidence,</tspan><tspan x="1679.09" dy="14.3px">answer/grounding_retry,</tspan><tspan x="1679.09" dy="14.3px">answer/guardrail_blocked</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor" id="me2cf97__node__Ops" data-role="actor">
+        <rect x="30" y="30" width="182.11" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="121.05" y="50" class="m-label t-label" text-anchor="middle">Operator / Terraform</text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor" id="me2cf97__node__DDB" data-role="actor">
+        <rect x="399.78" y="30" width="133.84" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="466.7" y="50" class="m-label t-label" text-anchor="middle"><tspan x="466.7" dy="-8.45px">DynamoDB</tspan><tspan x="466.7" dy="16.9px">(...-thresholds)</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor" id="me2cf97__node__Lambda" data-role="actor">
+        <rect x="700.24" y="30" width="198.9" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="799.69" y="50" class="m-label t-label" text-anchor="middle"><tspan x="799.69" dy="-8.45px">Chat Lambda Container</tspan><tspan x="799.69" dy="16.9px">(Singleton Graph)</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor" id="me2cf97__node__ADOT" data-role="actor">
+        <rect x="1087.62" y="30" width="174.51" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="1174.87" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1174.87" dy="-8.45px">ADOT Wrapper</tspan><tspan x="1174.87" dy="16.9px">(/opt/otel-instrument)</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor" id="me2cf97__node__CW" data-role="actor">
+        <rect x="1450.38" y="30" width="229.23" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="1564.99" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1564.99" dy="-8.45px">CloudWatch Metrics &amp; Logs</tspan><tspan x="1564.99" dy="16.9px">(StrandsRAG/{Stage})</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor" id="me2cf97__node__XRay" data-role="actor">
+        <rect x="1912.8" y="30" width="115.54" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="1970.57" y="50" class="m-label t-label" text-anchor="middle">AWS X-Ray</text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor">
+        <rect x="30" y="723.95" width="182.11" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="121.05" y="743.95" class="m-label t-label" text-anchor="middle">Operator / Terraform</text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor">
+        <rect x="399.78" y="723.95" width="133.84" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="466.7" y="743.95" class="m-label t-label" text-anchor="middle"><tspan x="466.7" dy="-8.45px">DynamoDB</tspan><tspan x="466.7" dy="16.9px">(...-thresholds)</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor">
+        <rect x="700.24" y="723.95" width="198.9" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="799.69" y="743.95" class="m-label t-label" text-anchor="middle"><tspan x="799.69" dy="-8.45px">Chat Lambda Container</tspan><tspan x="799.69" dy="16.9px">(Singleton Graph)</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor">
+        <rect x="1087.62" y="723.95" width="174.51" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="1174.87" y="743.95" class="m-label t-label" text-anchor="middle"><tspan x="1174.87" dy="-8.45px">ADOT Wrapper</tspan><tspan x="1174.87" dy="16.9px">(/opt/otel-instrument)</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor">
+        <rect x="1450.38" y="723.95" width="229.23" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="1564.99" y="743.95" class="m-label t-label" text-anchor="middle"><tspan x="1564.99" dy="-8.45px">CloudWatch Metrics &amp; Logs</tspan><tspan x="1564.99" dy="16.9px">(StrandsRAG/{Stage})</tspan></text>
+      </g>
+      <g class="m-node m-node--round-rect seq-actor">
+        <rect x="1912.8" y="723.95" width="115.54" height="40" rx="4" ry="4" class="m-shape"/>
+        <text x="1970.57" y="743.95" class="m-label t-label" text-anchor="middle">AWS X-Ray</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,384 @@
+<svg class="light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1803.3 1565.9" width="1803.3" height="1565.9" id="mf97e07__root" data-diagram-type="sequence">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-edge--dashed .m-path,.mercat .m-edge--dashed{stroke-dasharray:5 4}.mercat .m-edge-label .m-shape{fill:var(--m-pill-bg);stroke:var(--m-pill-border);stroke-width:1px}.mercat .m-edge-label .m-label{fill:var(--m-text-sec)}.mercat .m-group .m-shape{fill:var(--m-group-fill);stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-frame{fill:none;stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-label{fill:var(--m-group-text)}.mercat .t-label{font-size:13px;font-weight:500}.mercat .t-edge{font-size:11px;font-weight:400}.mercat .t-caption{font-size:10px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#mf97e07__root{--m-bg:#ffffff;--m-text:#1f1f1f;--m-text-sec:#797979;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-group-fill:#f8f9fa;--m-group-stroke:#747775;--m-group-hdr:#f4f4f4;--m-group-text:#1f1f1f;--m-pill-bg:#fbfbfb;--m-pill-border:#d7d7d7}</style>
+  <style data-mercat-style="theme-dark">#mf97e07__root.dark{--m-bg:#1f1f1f;--m-text:#e3e3e3;--m-text-sec:#959595;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-group-fill:#2d2e30;--m-group-stroke:#8e918f;--m-group-hdr:#292929;--m-group-text:#e3e3e3;--m-pill-bg:#232323;--m-pill-border:#424242}</style>
+  <style data-mercat-style="type">#mf97e07__root .seq-actor-icon-bg{fill:none;stroke:var(--m-line);stroke-width:1.5px}#mf97e07__root .seq-actor-icon-line{fill:none;stroke:var(--m-line);stroke-width:1.5px}#mf97e07__root .seq-lifeline&gt;.m-path{fill:none;stroke:var(--m-line);stroke-width:0.75px;stroke-dasharray:6 4}#mf97e07__root .seq-block-box{fill:none;stroke:var(--m-node-stroke);stroke-width:1.5px}#mf97e07__root .seq-block-badge&gt;.m-shape{fill:var(--m-group-hdr);stroke:var(--m-node-stroke);stroke-width:1.5px}#mf97e07__root .seq-block-badge&gt;.m-label{fill:var(--m-text)}#mf97e07__root .seq-block-guard&gt;.m-label{fill:var(--m-text)}#mf97e07__root .seq-number-bg{fill:var(--m-line);stroke:var(--m-bg);stroke-width:1px}#mf97e07__root .seq-number{fill:var(--m-bg)}</style>
+  <g class="mercat mercat-sequence" transform="translate(24, 0)">
+    <defs>
+      <marker id="mf97e07__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g class="seq-lifeline">
+      <line x1="70" y1="92.45" x2="70" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="258.91" y1="70" x2="258.91" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="630.94" y1="70" x2="630.94" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1031.22" y1="70" x2="1031.22" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1240.24" y1="70" x2="1240.24" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1456.03" y1="70" x2="1456.03" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="seq-lifeline">
+      <line x1="1667.97" y1="70" x2="1667.97" y2="1473.45" class="m-path"/>
+    </g>
+    <g class="m-group seq-block" id="mf97e07__group__alt_5f0" data-role="group">
+      <rect x="16" y="250.35" width="1065.22" height="116.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,250.35 58,250.35 58,264.85 52.5,270.35 16,270.35" class="m-shape"/>
+        <text x="36.04" y="260.35" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="260.35" class="m-label t-edge" text-anchor="start">Attack Detected or Exception</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="mf97e07__group__alt_5f1" data-role="group">
+      <rect x="16" y="520.85" width="1065.22" height="116.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,520.85 58,520.85 58,535.35 52.5,540.85 16,540.85" class="m-shape"/>
+        <text x="36.04" y="530.85" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="530.85" class="m-label t-edge" text-anchor="start">Cosine Similarity &lt; 0.50 or Embedding Error</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="mf97e07__group__alt_5f2" data-role="group">
+      <rect x="16" y="800.75" width="654.94" height="73.3" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,800.75 58,800.75 58,815.25 52.5,820.75 16,820.75" class="m-shape"/>
+        <text x="36.04" y="810.75" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="810.75" class="m-label t-edge" text-anchor="start">Cache Hit with Usable Source</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="mf97e07__group__opt_5f3" data-role="group">
+      <rect x="6" y="715.45" width="1500.03" height="170.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="6,715.45 48,715.45 48,729.95 42.5,735.45 6,735.45" class="m-shape"/>
+        <text x="26.04" y="725.45" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="725.45" class="m-label t-edge" text-anchor="start">Not Time-Sensitive</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="mf97e07__group__alt_5f4" data-role="group">
+      <rect x="16" y="996.65" width="664.94" height="73.3" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="16,996.65 58,996.65 58,1011.15 52.5,1016.65 16,1016.65" class="m-shape"/>
+        <text x="36.04" y="1006.65" class="m-label t-edge" text-anchor="middle">alt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="82" y="1006.65" class="m-label t-edge" text-anchor="start">No Usable Text in Any Source (Layer 2)</text>
+      </g>
+    </g>
+    <g class="m-group seq-block" id="mf97e07__group__opt_5f5" data-role="group">
+      <rect x="576.94" y="1234.55" width="1141.03" height="116.6" rx="2" ry="2" class="m-frame seq-block-box"/>
+      <g class="seq-block-badge">
+        <polygon points="576.94,1234.55 618.94,1234.55 618.94,1249.05 613.44,1254.55 576.94,1254.55" class="m-shape"/>
+        <text x="596.98" y="1244.55" class="m-label t-edge" text-anchor="middle">opt</text>
+      </g>
+      <g class="seq-block-guard">
+        <text x="642.94" y="1244.55" class="m-label t-edge" text-anchor="start">Score &lt; 0.35 &amp; KB Path &amp; Retry Enabled (Layer 3 Soft-Steer)</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__User__Facade__0" data-role="connector">
+      <path d="M 70 131.75 L 258.91 131.75" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="164.46" y="119.6" class="m-label t-edge" text-anchor="middle">Send Query</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="70" cy="131.75" r="9" class="seq-number-bg"/>
+        <text x="70" y="131.75" class="m-label seq-number t-caption" text-anchor="middle">1</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Facade__Router__0" data-role="connector">
+      <path d="M 258.91 175.05 L 630.94 175.05" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="444.93" y="162.9" class="m-label t-edge" text-anchor="middle">Invoke shared_route(query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="258.91" cy="175.05" r="9" class="seq-number-bg"/>
+        <text x="258.91" y="175.05" class="m-label seq-number t-caption" text-anchor="middle">2</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Gate__0" data-role="connector">
+      <path d="M 630.94 218.35 L 1031.22 218.35" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="206.2" class="m-label t-edge" text-anchor="middle">screen_security(query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="218.35" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="218.35" class="m-label seq-number t-caption" text-anchor="middle">3</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Gate__Router__0" data-role="connector">
+      <path d="M 1031.22 303.65 L 630.94 303.65" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="291.5" class="m-label t-edge" text-anchor="middle">Block (Fail Closed)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1031.22" cy="303.65" r="9" class="seq-number-bg"/>
+        <text x="1031.22" y="303.65" class="m-label seq-number t-caption" text-anchor="middle">4</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Router__User__0" data-role="connector">
+      <path d="M 630.94 346.95 L 70 346.95" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="444.93" y="334.8" class="m-label t-edge" text-anchor="middle">Return Fixed Security Refusal</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="346.95" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="346.95" class="m-label seq-number t-caption" text-anchor="middle">5</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__OllamaEmb__0" data-role="connector">
+      <path d="M 630.94 402.25 L 1240.24 402.25" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="390.1" class="m-label t-edge" text-anchor="middle">Embed Query</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="402.25" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="402.25" class="m-label seq-number t-caption" text-anchor="middle">6</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__OllamaEmb__Router__0" data-role="connector">
+      <path d="M 1240.24 445.55 L 630.94 445.55" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1135.73" y="433.4" class="m-label t-edge" text-anchor="middle">Query Vector</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1240.24" cy="445.55" r="9" class="seq-number-bg"/>
+        <text x="1240.24" y="445.55" class="m-label seq-number t-caption" text-anchor="middle">7</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Gate__1" data-role="connector">
+      <path d="M 630.94 488.85 L 1031.22 488.85" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="476.7" class="m-label t-edge" text-anchor="middle">ScopeGate.check(vector vs. ANCHORS)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="488.85" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="488.85" class="m-label seq-number t-caption" text-anchor="middle">8</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Gate__Router__1" data-role="connector">
+      <path d="M 1031.22 574.15 L 630.94 574.15" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="562" class="m-label t-edge" text-anchor="middle">Out of Scope (Fail Closed)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1031.22" cy="574.15" r="9" class="seq-number-bg"/>
+        <text x="1031.22" y="574.15" class="m-label seq-number t-caption" text-anchor="middle">9</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Router__User__1" data-role="connector">
+      <path d="M 630.94 617.45 L 70 617.45" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="444.93" y="605.3" class="m-label t-edge" text-anchor="middle">Return Scope Refusal</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="617.45" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="617.45" class="m-label seq-number t-caption" text-anchor="middle">10</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Router__0" data-role="connector">
+      <path d="M 630.94 653.45 L 654.94 653.45 A 6 6 0 0 1 660.94 659.45 L 660.94 677.45 A 6 6 0 0 1 654.94 683.45 L 630.94 683.45" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="668.94" y="668.45" class="m-label t-edge" text-anchor="start">is_time_sensitive_query(query)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="653.45" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="653.45" class="m-label seq-number t-caption" text-anchor="middle">11</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Store__0" data-role="connector">
+      <path d="M 630.94 768.75 L 1456.03 768.75" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="756.6" class="m-label t-edge" text-anchor="middle">Semantic Cache Lookup (sim &gt;= 0.92)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="768.75" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="768.75" class="m-label seq-number t-caption" text-anchor="middle">12</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Router__User__2" data-role="connector">
+      <path d="M 630.94 854.05 L 70 854.05" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="444.93" y="841.9" class="m-label t-edge" text-anchor="middle">Return Cached Answer</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="854.05" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="854.05" class="m-label seq-number t-caption" text-anchor="middle">13</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Store__1" data-role="connector">
+      <path d="M 630.94 921.35 L 1456.03 921.35" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="909.2" class="m-label t-edge" text-anchor="middle">Query Local OpenSearch KB / Web Fallback (&lt; 0.15)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="921.35" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="921.35" class="m-label seq-number t-caption" text-anchor="middle">14</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Store__Router__0" data-role="connector">
+      <path d="M 1456.03 964.65 L 630.94 964.65" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1348.14" y="952.5" class="m-label t-edge" text-anchor="middle">Return Chunks / Snippets</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1456.03" cy="964.65" r="9" class="seq-number-bg"/>
+        <text x="1456.03" y="964.65" class="m-label seq-number t-caption" text-anchor="middle">15</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Router__User__3" data-role="connector">
+      <path d="M 630.94 1049.95 L 70 1049.95" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="444.93" y="1037.8" class="m-label t-edge" text-anchor="middle">Return NO_GROUNDING_ANSWER (Skip LLM)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1049.95" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1049.95" class="m-label seq-number t-caption" text-anchor="middle">16</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__OllamaLLM__0" data-role="connector">
+      <path d="M 630.94 1105.25 L 1667.97 1105.25" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="1093.1" class="m-label t-edge" text-anchor="middle">Generate Answer (RAGPrompts.SYSTEM_INSTRUCTIONS)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1105.25" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1105.25" class="m-label seq-number t-caption" text-anchor="middle">17</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__OllamaLLM__Router__0" data-role="connector">
+      <path d="M 1667.97 1148.55 L 630.94 1148.55" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="1562" y="1136.4" class="m-label t-edge" text-anchor="middle">Raw Answer</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="1667.97" cy="1148.55" r="9" class="seq-number-bg"/>
+        <text x="1667.97" y="1148.55" class="m-label seq-number t-caption" text-anchor="middle">18</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Router__1" data-role="connector">
+      <path d="M 630.94 1172.55 L 654.94 1172.55 A 6 6 0 0 1 660.94 1178.55 L 660.94 1196.55 A 6 6 0 0 1 654.94 1202.55 L 630.94 1202.55" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="668.94" y="1187.55" class="m-label t-edge" text-anchor="start">compute_grounding_score(answer, sources)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1172.55" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1172.55" class="m-label seq-number t-caption" text-anchor="middle">19</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Store__2" data-role="connector">
+      <path d="M 630.94 1287.85 L 1456.03 1287.85" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="1275.7" class="m-label t-edge" text-anchor="middle">Re-query OpenSearch with widened top_k (2x, max 50)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1287.85" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1287.85" class="m-label seq-number t-caption" text-anchor="middle">20</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__OllamaLLM__1" data-role="connector">
+      <path d="M 630.94 1331.15 L 1667.97 1331.15" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="831.08" y="1319" class="m-label t-edge" text-anchor="middle">Regenerate Answer &amp; Keep Higher Score</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1331.15" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1331.15" class="m-label seq-number t-caption" text-anchor="middle">21</text>
+      </g>
+    </g>
+    <g class="m-node m-edge" id="mf97e07__edge__Router__Router__2" data-role="connector">
+      <path d="M 630.94 1367.15 L 654.94 1367.15 A 6 6 0 0 1 660.94 1373.15 L 660.94 1391.15 A 6 6 0 0 1 654.94 1397.15 L 630.94 1397.15" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="668.94" y="1382.15" class="m-label t-edge" text-anchor="start">Apply at most 1 Caveat (LOW_GROUNDING or LOW_CONFIDENCE)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1367.15" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1367.15" class="m-label seq-number t-caption" text-anchor="middle">22</text>
+      </g>
+    </g>
+    <g class="m-node m-edge m-edge--dashed" id="mf97e07__edge__Router__User__4" data-role="connector">
+      <path d="M 630.94 1440.45 L 70 1440.45" class="m-path" marker-end="url(#mf97e07__mk-arrow)"/>
+      <g class="m-edge-label">
+        <text x="444.93" y="1428.3" class="m-label t-edge" text-anchor="middle">Return Final Answer + Scores (Logs Caveats Locally)</text>
+      </g>
+      <g class="seq-number-badge">
+        <circle cx="630.94" cy="1440.45" r="9" class="seq-number-bg"/>
+        <text x="630.94" y="1440.45" class="m-label seq-number t-caption" text-anchor="middle">23</text>
+      </g>
+    </g>
+    <g class="m-node m-node--actor seq-actor" id="mf97e07__node__User" data-role="actor">
+      <circle cx="70" cy="50" r="13.5" class="m-shape seq-actor-icon-bg"/>
+      <circle cx="70" cy="47" r="4.5" class="m-path seq-actor-icon-line"/>
+      <path d="M 60.44 59.53 C 62.63 57.56, 66.1 56, 70 56 C 73.9 56, 77.37 57.56, 79.56 59.53" class="m-path seq-actor-icon-line"/>
+      <text x="70" y="84" class="m-label t-label" text-anchor="middle">User</text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="mf97e07__node__Facade" data-role="actor">
+      <rect x="150" y="30" width="217.82" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="258.91" y="50" class="m-label t-label" text-anchor="middle"><tspan x="258.91" dy="-8.45px">Local Facade</tspan><tspan x="258.91" dy="16.9px">(strands_graph_agent.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="mf97e07__node__Router" data-role="actor">
+      <rect x="552.97" y="30" width="155.94" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="630.94" y="50" class="m-label t-label" text-anchor="middle"><tspan x="630.94" dy="-8.45px">shared_route &amp;</tspan><tspan x="630.94" dy="16.9px">route_rag_query</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="mf97e07__node__Gate" data-role="actor">
+      <rect x="947.37" y="30" width="167.7" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1031.22" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1031.22" dy="-8.45px">In-Code Guardrails</tspan><tspan x="1031.22" dy="16.9px">(guardrails.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="mf97e07__node__OllamaEmb" data-role="actor">
+      <rect x="1155.07" y="30" width="170.35" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1240.24" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1240.24" dy="-8.45px">Ollama Embeddings</tspan><tspan x="1240.24" dy="16.9px">(nomic-embed-text)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="mf97e07__node__Store" data-role="actor">
+      <rect x="1365.42" y="30" width="181.22" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1456.03" y="50" class="m-label t-label" text-anchor="middle"><tspan x="1456.03" dy="-8.45px">Local OpenSearch &amp;</tspan><tspan x="1456.03" dy="16.9px">Semantic Cache</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor" id="mf97e07__node__OllamaLLM" data-role="actor">
+      <rect x="1586.64" y="30" width="162.66" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1667.97" y="50" class="m-label t-label" text-anchor="middle">Local Ollama LLM</text>
+    </g>
+    <g class="m-node m-node--actor seq-actor">
+      <circle cx="70" cy="1493.45" r="13.5" class="m-shape seq-actor-icon-bg"/>
+      <circle cx="70" cy="1490.45" r="4.5" class="m-path seq-actor-icon-line"/>
+      <path d="M 60.44 1502.98 C 62.63 1501.01, 66.1 1499.45, 70 1499.45 C 73.9 1499.45, 77.37 1501.01, 79.56 1502.98" class="m-path seq-actor-icon-line"/>
+      <text x="70" y="1527.45" class="m-label t-label" text-anchor="middle">User</text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="150" y="1473.45" width="217.82" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="258.91" y="1493.45" class="m-label t-label" text-anchor="middle"><tspan x="258.91" dy="-8.45px">Local Facade</tspan><tspan x="258.91" dy="16.9px">(strands_graph_agent.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="552.97" y="1473.45" width="155.94" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="630.94" y="1493.45" class="m-label t-label" text-anchor="middle"><tspan x="630.94" dy="-8.45px">shared_route &amp;</tspan><tspan x="630.94" dy="16.9px">route_rag_query</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="947.37" y="1473.45" width="167.7" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1031.22" y="1493.45" class="m-label t-label" text-anchor="middle"><tspan x="1031.22" dy="-8.45px">In-Code Guardrails</tspan><tspan x="1031.22" dy="16.9px">(guardrails.py)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1155.07" y="1473.45" width="170.35" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1240.24" y="1493.45" class="m-label t-label" text-anchor="middle"><tspan x="1240.24" dy="-8.45px">Ollama Embeddings</tspan><tspan x="1240.24" dy="16.9px">(nomic-embed-text)</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1365.42" y="1473.45" width="181.22" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1456.03" y="1493.45" class="m-label t-label" text-anchor="middle"><tspan x="1456.03" dy="-8.45px">Local OpenSearch &amp;</tspan><tspan x="1456.03" dy="16.9px">Semantic Cache</tspan></text>
+    </g>
+    <g class="m-node m-node--round-rect seq-actor">
+      <rect x="1586.64" y="1473.45" width="162.66" height="40" rx="4" ry="4" class="m-shape"/>
+      <text x="1667.97" y="1493.45" class="m-label t-label" text-anchor="middle">Local Ollama LLM</text>
+    </g>
+  </g>
+</svg>

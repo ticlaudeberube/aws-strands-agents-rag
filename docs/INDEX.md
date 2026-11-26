@@ -12,6 +12,8 @@ This is the current, active documentation set for the project.
 - [VECTORIZATION.md](VECTORIZATION.md) — embedding pipeline in both modes, embedding-space constraints, S3-free import options, and optimization notes
 - [API_SERVER.md](API_SERVER.md) — API contract and sample requests
 - [CHATBOT_GUI_FEATURES.md](CHATBOT_GUI_FEATURES.md) — chatbot UI behavior and feature reference
+- [Diagrams](./diagrams) - various diagrams
+- [Screenshots](./screenshots/)
 
 ## Quality and evaluation
 
@@ -46,4 +48,8 @@ This is the current, active documentation set for the project.
 - Need architecture context: read [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Diagrams
-- Deployment modes diagrams: read [DIAGRAMS.md](DIAGRAMS.md)
+
+- [Anti-Hallucination Workflow Diagram](./diagrams/anti-hallucination-workflow-diagram.svg)
+- [Local Mode Sequence Diagram](./diagrams/local-mode-sequence.svg)
+- [Serverless Mode Sequence Diagram](./diagrams/serverless-mode-sequence.svg)
+- [Cloud Observability Sequence Diagram](./diagrams/cloud-infrastructure-and-observability-sequence-diagram.svg)

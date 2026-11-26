@@ -10,7 +10,8 @@
       "env": {
         "FASTMCP_LOG_LEVEL": "ERROR",
         "AWS_DOCUMENTATION_PARTITION": "aws"
-      }, "disabled": true
+      },
+      "disabled": false
     },
     "bedrock-agentcore": {
       "command": "uvx",
@@ -35,12 +36,15 @@
         "MLFLOW_TRACKING_URI": "http://127.0.0.1:5000"
       },
       "disabled": true,
-      "disabledTools": [
-      ]
+      "disabledTools": []
     },
     "chrome-devtools": {
       "command": "npx",
-      "args": ["-y", "chrome-devtools-mcp@latest"]
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ],
+      "disabled": true
     },
     "playwright-test": {
       "command": "npx",
@@ -54,8 +58,7 @@
     "tavily": {
       "url": "https://mcp.tavily.com/mcp/",
       "disabled": true,
-      "disabledTools": [
-      ]
+      "disabledTools": []
     },
     "terraform": {
       "command": "docker",
@@ -70,9 +73,8 @@
       "env": {
         "TFE_TOKEN": "${TFE_TOKEN}"
       },
-      "disabled": true,
-      "disabledTools": [
-      ]
+      "disabled": false,
+      "disabledTools": []
     }
   }
 }

@@ -9,8 +9,6 @@ It runs in three modes:
 - **Serverless-local:** the AWS Lambda code path against local containers and real Bedrock calls.
 - **AWS (cloud):** the deployed app, defined in Terraform.
 
-Live app: https://d2coghxlhdlkyr.cloudfront.net/
-
 ## Proof of concept
 
 This is a proof of concept. It shows how to build a RAG application with Strands Agents, Amazon

@@ -8,7 +8,8 @@ enable_otel = false
 
 bedrock_inference_model_id = "amazon.nova-lite-v1:0"
 bedrock_embedding_model_id = "amazon.titan-embed-text-v1"
-bedrock_model_override     = ""
+# Active model
+bedrock_model_override     = "global.amazon.ergo-1.0"
 
 opensearch_collection_name = "rag-vectors"
 aoss_collection_id         = "enj6qhqnq4ajdklp3uo3"
